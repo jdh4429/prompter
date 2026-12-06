@@ -41,6 +41,29 @@ button{font:inherit;color:var(--ink);background:#26262b;border:0;border-radius:1
 #bRec{width:64px;height:64px;border-radius:50%;background:transparent;border:4px solid #fff;padding:0;display:grid;place-items:center}
 #bRec i{display:block;width:48px;height:48px;border-radius:50%;background:var(--tally);transition:all .2s}
 #bRec.on i{width:26px;height:26px;border-radius:6px}
+#txt .ln{min-height:.6em}
+#txt .dir{font-size:.55em;color:#8a8a92;font-weight:500;line-height:1.35;padding:.25em 0}
+#txt .tag{color:#8a8a92;font-weight:500;font-size:.7em}
+#info{position:absolute;left:0;right:0;bottom:calc(84px + var(--sb));display:flex;align-items:center;justify-content:center;gap:8px;padding:0 70px 0 12px;transition:opacity .3s}
+#info.hide{opacity:0;pointer-events:none}
+#info .t{font-size:13px;color:#cfcfd4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw}
+#info .t b{color:var(--mark);margin-right:6px}
+#info .t s{color:#4cd964;text-decoration:none;margin-left:4px}
+#info button{min-width:40px;min-height:36px;font-size:15px;padding:0 8px;background:#1f1f23}
+.list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.list button{display:flex;gap:10px;align-items:center;text-align:left;min-height:48px;font-size:15px;background:#1e1e22;border:1px solid transparent}
+.list button.cur{border-color:var(--mark)}
+.list button b{color:var(--mark);min-width:2em}
+.list button span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list button i{font-style:normal;color:#4cd964;min-width:1.2em}
+.small{font-size:13px;color:var(--mut);margin:6px 0}
+input[type=text]{width:100%;min-height:46px;background:#0d0d0f;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:16px}
+.ghost{background:#26262b;width:100%;margin-top:8px}
+#out .btns .ok{background:#2e7d32}
+#prog{width:100%;max-width:420px;height:8px;border-radius:4px;background:#2a2a2e;overflow:hidden;display:none}
+#prog.on{display:block}
+#prog i{display:block;height:100%;width:0;background:#4cd964;transition:width .2s}
+#ostat{font-size:14px;color:var(--ink);text-align:center;min-height:1.4em}
 /* settings sheet */
 #sheet{position:fixed;inset:0;background:var(--panel);z-index:20;overflow-y:auto;padding:calc(var(--st) + 14px) 16px calc(var(--sb) + 24px);display:none}
 #sheet.open{display:block}
@@ -73,6 +96,7 @@ input[type=range]{width:100%;accent-color:var(--mark);height:30px}
   <div id="rec">00:00</div>
   <div id="hud"></div>
   <div id="count"></div>
+  <div id="info"><button id="iPrev" aria-label="이전 대본">◀</button><div class="t" id="iT"></div><button id="iNext" aria-label="다음 대본">▶</button></div>
   <div id="bar">
     <button id="bSet" aria-label="대본·설정">대본</button>
     <button id="bTop" aria-label="처음으로">⏮</button>
@@ -86,7 +110,11 @@ input[type=range]{width:100%;accent-color:var(--mark);height:30px}
 <div id="sheet">
   <h1>대본 · 설정</h1>
   <p class="sub">글자는 카메라 렌즈 바로 아래 노란 화살표 줄을 지나갑니다. 그 줄만 읽으세요.</p>
+  <div class="sect">대본 목록 (눌러서 고르기)</div>
+  <div class="list" id="list"></div>
+  <div class="sect">지금 대본 고치기</div>
   <textarea id="src" placeholder="대본을 붙여넣으세요"></textarea>
+  <button class="ghost" id="bRevert">원래 대본으로 되돌리기</button>
   <div class="sect">시선 (눈동자 덜 움직이게)</div>
   <div class="row"><label for="w">자막 폭</label><input id="w" type="range" min="40" max="100" step="1"><output id="wO"></output></div>
   <div class="row"><label for="mk">읽는 줄 높이</label><input id="mk" type="range" min="6" max="40" step="1"><output id="mkO"></output></div>
@@ -101,54 +129,112 @@ input[type=range]{width:100%;accent-color:var(--mark);height:30px}
     <label><input type="checkbox" id="back">후면 카메라</label>
     <label><input type="checkbox" id="hiq">고화질(1080p)</label>
   </div>
+  <div class="sect">새 대본 묶음 불러오기</div>
+  <p class="small">시트에서 [번호, 제목, 대본] 칸을 통째로 복사해서 붙여넣으면 목록이 바뀌어요.</p>
+  <textarea id="imp" style="min-height:90px" placeholder="61	제목	대본…"></textarea>
+  <button class="ghost" id="bImp">목록으로 불러오기</button>
+  <div class="sect">구글 드라이브 업로드 연결</div>
+  <p class="small" id="connS">연결 안 됨 — 연결 코드를 붙여넣으면 ‘원본소스에 올리기’ 버튼이 생겨요.</p>
+  <input type="text" id="conn" placeholder="연결 코드 붙여넣기" autocomplete="off" autocapitalize="off" spellcheck="false">
   <button class="done" id="bDone">완료</button>
 </div>
 
 <div id="out">
   <video id="outVid" playsinline controls></video>
+  <div id="ostat"></div>
+  <div id="prog"><i></i></div>
   <div class="btns">
-    <button class="pri" id="bShare">사진앱에 저장 / 공유</button>
+    <button class="pri" id="bUp">원본소스에 올리기</button>
   </div>
   <div class="btns">
-    <a id="bDl" download="prompter.mp4">파일로 받기</a>
+    <button id="bShare">저장 / 공유</button>
     <button id="bClose">다시 찍기</button>
   </div>
-  <small>‘저장/공유’를 누른 뒤 ‘비디오 저장’을 고르면 사진앱에 들어가요.</small>
+  <div class="btns">
+    <button class="ok" id="bNext">완료 · 다음 대본 ▶</button>
+  </div>
+  <a id="bDl" download="prompter.mp4" style="display:none">파일</a>
+  <small id="osm">‘저장 / 공유’에서 ‘비디오 저장’은 사진앱, ‘Drive’는 구글 드라이브로 보내요.</small>
 </div>
 
+<script type="application/json" id="seed">[{"no":"61","title":"축의금 10만 원 내고 가족 다 와서 밥 먹는 거, 민폐일까요?","body":"최근에 지인한테 들은 이야기인데요.\n직장 동료가 결혼식에 축의금 10만 원 내고 배우자랑 아이까지 다 같이 참석해서 뷔페를 먹었다는 거에요. 이거 여러분은 어떻게 생각하시나요?\n\n요즘 호텔이나 서울 결혼식장 식대가 인당 7~8만 원이 넘어가는 곳이 많잖아요. 그래서 좀 그런거 같기도 하고... \n\n근데 또 축하하러 온 손님인데 식대 따지는 건 치사한거 같기도 하구요 ㅎㅎ\n\n여러분이 신랑 신부라면 이해할 수 있으신가요?","ref":""},{"no":"62","title":"웨딩홀 계약 취소, 계약금 돌려받을 수 있을까?","body":"예식장 계약했는데 사정이 생겨서 취소하면 계약금 다 날리는 거예요? 꼭 그렇진 않습니다. 공정거래위원회 소비자분쟁해결기준을 보면, 예식일 150일 전까지 취소하면 계약금 전액 환급이 기준이에요. 149일~90일 전이면 총비용의 10%, 89일~30일 전이면 20%, 29일 전부터 전날까지는 35%를 위약금으로 보게 되어 있고요. 다만 업체마다 약관이 따로 있는 경우가 많으니, 계약서 쓰기 전에 '취소·변경 규정' 조항을 꼭 사진 찍어두세요. 날짜만 바꾸는 것도 취소로 처리되는지 미리 물어보셔야 합니다. 계약 전에 꼭 확인할 [예식장 계약서 체크 포인트], 댓글에 '계약' 남겨주시면 보내드릴게요!","ref":"수트"},{"no":"63","title":"같은 웨딩홀, 날짜만 바꿔도 수백만 원 아낍니다","body":"같은 웨딩홀, 같은 식대인데 날짜만 바꿔도 수백만 원 차이 납니다. 결혼식 성수기는 봄(4~5월)과 가을(9~11월) 토요일 낮 시간이에요. 반대로 한여름 7~8월이나 한겨울 12~2월은 비수기라 대관료 할인이나 식대 할인, 추가 서비스를 받기 훨씬 쉽습니다. 같은 시즌이라도 토요일보다 일요일, 낮보다 저녁 타임이 더 저렴한 경우가 많고요. 상담 가시면 \"비수기나 잔여 타임 할인 있나요?\" 이 한마디부터 먼저 물어보세요. 업체에서 먼저 말 안 해주는 경우가 정말 많습니다. 예랑이, 예신에게 꼭 공유해주세요!","ref":""},{"no":"64","title":"지인 사회 vs 전문 사회자, 우리 결혼식엔 뭐가 맞을까?","body":"[화면 상단 자막] 지인 사회가 어울리는 결혼식 vs 전문 사회자가 어울리는 결혼식\n(왼쪽: 지인 사회가 어울리는 커플 / 오른쪽: 전문 사회자가 어울리는 커플, 한 사람이 두 역할)\n\n왼쪽: \"저희는 하객이 100명 안쪽이고, 거의 다 친구들이에요.\"\n오른쪽: \"저희는 양가 부모님 손님이 절반이 넘어요. 어르신들이 많으세요.\"\n\n왼쪽: \"식순은 최대한 간단하게, 주례 없이 짧게 하고 싶어요.\"\n오른쪽: \"축가, 영상, 부모님 편지까지 순서가 꽤 많아요.\"\n\n왼쪽: \"사회 봐줄 친구가 말도 잘하고 무대 경험도 있어요.\"\n오른쪽: \"친구들은 다 하객으로 편하게 즐겼으면 좋겠어요.\"\n\n왼쪽: \"분위기는 편하고 웃긴 게 좋아요. 조금 실수해도 다 추억이죠.\"\n오른쪽: \"음향 사고나 축가 지연 같은 돌발 상황이 제일 걱정돼요.\"\n\n(마무리) 다 왼쪽이라면 친한 지인에게 맡겨도 충분하고, 오른쪽이 하나라도 걸린다면 전문 사회자를 고민해 보세요. 사회자는 식순을 읽는 사람이 아니라 그날 식장의 공기를 책임지는 사람이거든요.\n\n여러분은 왼쪽이세요, 오른쪽이세요? 댓글 남겨주시면 [지인 사회자용 기본 대본]을 DM으로 보내드릴게요!","ref":"https://www.instagram.com/reel/DgE2qn_uaOQ/"},{"no":"65","title":"결혼 준비, 셀프로 해도 되는 것 vs 맡겨야 하는 것","body":"[화면 상단 자막] 결혼 준비할 때 셀프 OK / 전문가에게\n(항목 이미지가 하나씩 등장하면 손으로 왼쪽, 오른쪽으로 분류)\n\n모바일 청첩장 → 셀프 OK (무료 템플릿으로 충분해요)\n본식 스냅 → 전문가에게 (다시 찍을 수 없는 하루예요)\n식전 영상 → 셀프 OK (사진 + 템플릿 앱이면 끝)\n헤어·메이크업 → 전문가에게 (조명 아래서 무너지면 끝이에요)\n포토테이블 소품 → 셀프 OK\n결혼식 사회 → 전문가에게 (식순 시간 맞추는 것도 기술이에요)\n혼인서약서 문구 → 셀프 OK (단, 사회자랑 리허설은 꼭!)\n입장곡·축가 음향 큐 → 전문가에게 (음원 사고가 제일 많이 나요)\n하객 답례품 → 셀프 OK\n\n(마무리) 기준은 딱 하나예요. 다시 할 수 없는 건 맡기고, 고칠 수 있는 건 직접 하세요. 그렇게 아낀 돈은 진짜 중요한 곳에 쓰시면 됩니다.\n\n댓글 남겨주시면 [셀프 OK vs 전문가에게 맡길 것 전체 리스트]를 DM으로 보내드릴게요!","ref":"https://www.instagram.com/reel/DeL49nnv1cH/"},{"no":"66","title":"분위기별 신랑신부 행진곡 추천","body":"[화면 상단 자막] 분위기별 신랑신부 행진곡 추천\n(가운데에 분위기 자막, 양옆으로 앨범 커버 카드가 하나씩 등장)\n\n🎉 신나는 축제 분위기라면\nBruno Mars - Marry You\nEarth, Wind & Fire - September\nJustin Timberlake - Can't Stop the Feeling!\nStevie Wonder - Signed, Sealed, Delivered I'm Yours\n\n💕 로맨틱한 분위기라면\nMichael Bublé - Everything\nBruno Mars - Just The Way You Are\nJason Mraz - I'm Yours\n\n🎤 하객 떼창 분위기라면\nDAY6 - 한 페이지가 될 수 있게\n싸이 - 챔피언\n아이유 - 좋은 날\n\n(마무리, 사회자 팁) 행진곡은 처음부터 틀지 말고, 가장 신나는 후렴 구간부터 나오도록 음향팀에 미리 큐를 전달하세요. \"신랑 신부 행진!\" 하는 순간 후렴이 터져야 하객 박수도 같이 터집니다.\n\n댓글 남겨주시면 영상에 나온 [행진곡 링크 모음]을 DM으로 한 번에 보내드릴게요!","ref":"https://www.instagram.com/reel/Dc-eQrDwd49/"},{"no":"67","title":"피해야 하는 사회자 vs 함께 해야 하는 사회자","body":"[화면 상단 자막] 피해야 하는 사회자 vs 함께 해야 하는 사회자\n(왼쪽: 피해야 하는 사회자 / 오른쪽: 함께 해야 하는 사회자, 한 사람이 두 역할)\n\n왼쪽: \"대본이요? 당일에 식장 가서 보면 돼요~\"\n오른쪽: \"사전 미팅에서 두 분 이야기 듣고, 대본 같이 만들어 드릴게요.\"\n\n왼쪽: \"멘트는 다 비슷해요. 어느 결혼식이든 똑같이 해요.\"\n오른쪽: \"두 분 연애 스토리로 오프닝 멘트를 따로 준비해요.\"\n\n왼쪽: \"식순 늦어지는 건 어쩔 수 없죠, 뭐.\"\n오른쪽: \"타임라인 분 단위로 체크해서 뒤 타임 하객 안 엉키게 할게요.\"\n\n왼쪽: \"어... 축가 음원이 안 나오네요...? (정적)\"\n오른쪽: \"음향 사고 나면 바로 이어갈 멘트까지 미리 준비해 둡니다.\"\n\n왼쪽: \"답장은... 시간 날 때 할게요.\"\n오른쪽: \"궁금한 거 있으면 언제 답 드릴지 먼저 알려드릴게요.\"\n\n(마무리) 사회자는 마이크 잡는 사람이 아니라 그날 식장 분위기를 책임지는 사람이에요. 계약 전에 사전 미팅을 하는지, 돌발 상황에 어떻게 대처하는지 꼭 물어보세요.\n\n댓글 남겨주시면 [사회자 고르기 전 꼭 물어볼 질문 리스트]를 DM으로 보내드릴게요!","ref":"https://www.instagram.com/reel/DcskvK-pjRQ/"},{"no":"68","title":"사회자의 매우 주관적인 결혼식 돈 아까운 TOP5","body":"[화면 상단 자막] 사회자의 매우 주관적인🌟 결혼식 돈 아까운 TOP5\n(화면 왼쪽에 5위~1위 빈칸, 순위 발표할 때마다 항목 자막이 채워짐)\n\n\"결혼식 사회를 매주 보면서 느낀, 하객들은 1도 기억 못 하는데 돈은 많이 드는 것들 알려드릴게요. 매우 주관적입니다!\"\n\n5위, 식전 영상 업체 맡기기\n\"하객분들 대부분 그 시간에 인사하고 자리 찾느라 화면 잘 안 보세요. 템플릿 앱으로 직접 만들어도 충분해요.\"\n\n4위, 버진로드 꽃장식 업그레이드\n\"식이 시작되면 모든 시선은 신부님한테 가요. 기본 장식으로도 사진엔 충분히 예쁘게 나옵니다.\"\n\n3위, 2부 드레스 추가 대여\n\"2부는 식사 시간이라 하객 테이블 돌 때 잠깐 보시는 게 다예요. 그냥 기본 원피스로 바꾸는 커플도 많아요.\"\n\n2위, 비싼 하객 답례품\n\"식사하고 나가시면서 들고 가셨다가 차에 두고 잊어버리시는 경우, 정말 많이 봤어요.\"\n\n1위, 축가 가수 섭외\n\"이건 진짜 의견 갈릴 수 있는데요. 노래 실력보다 신랑 신부 친구가 떨면서 부르는 축가에서 하객 반응이 훨씬 크게 나와요.\"\n\n\"대신 본식 스냅, 음향, 사회처럼 다시 할 수 없는 건 아끼지 마세요! 고민하시는 예신 예랑님들한테 공유해 주세요.\"\n\n여러분이 생각하는 결혼식 돈 아까운 1위는 뭔가요? 댓글로 알려주세요!","ref":"https://www.instagram.com/reel/DZEgx6uhhvy/"},{"no":"69","title":"[팔로워 5,000명 이벤트] 결혼식 사회, 제가 무료로 해드립니다","body":"결혼식 사회자, 아직 못 구하셨죠? 제가 무료로 해드릴게요.\n\n결혼식 사회 500번, 쇼호스트 라이브 2,600번. 그 이야기들 나누다 보니 어느새 팔로워 5,000명이 됐어요. 진짜 감사합니다.\n\n그래서 감사 선물 준비했어요. 1등 한 커플은 결혼식 사회를 맞춤 대본까지 무료로 진행해 드리고요. 2등 두 분은 상견례, 회사 발표, 면접처럼 중요한 날을 앞두고 계시다면 스피치랑 대화법을 1:1로 컨설팅해 드립니다. 3등 세 분께는 신혼집 첫 쌀 보내드릴게요.\n\n참여 방법은 간단해요. 팔로우하고, 댓글에 결혼 날짜나 앞두고 있는 중요한 날, 그리고 지금 제일 큰 고민 남겨주세요. 참여하신 분 전원에게 결혼 준비 상황별 말 대본 모음도 보내드려요!","ref":""},{"no":"70","title":"혼수 가전, 이렇게 사면 수십만 원 아낍니다","body":"혼수 가전, 온라인 최저가만 찾아다니고 계신가요? 결혼하는 분들만 받을 수 있는 혜택을 놓치고 계신 걸 수도 있어요. 가전 매장이나 브랜드 공식몰에는 '혼수 전용 혜택'이 따로 있는 경우가 많아요. 청첩장이나 예식장 계약서로 인증하면 패키지 추가 할인이나 사은품, 포인트를 더 주는 식이죠. 냉장고, 세탁기, TV처럼 큰 가전은 한 번에 묶어서 견적 받을수록 할인 폭이 커지고요. 그리고 매장 견적서를 받아서 다른 매장이나 온라인 가격과 비교해 보세요. 매장 쪽에서 가격을 더 맞춰주는 경우가 많습니다. 혼수 가전 리스트와 구매 순서, 댓글에 '혼수' 남겨주시면 보내드릴게요!","ref":""},{"no":"71","title":"올해 결혼한 맞벌이 부부, 연말정산 이렇게 해야 환급 커집니다","body":"올해 결혼한 맞벌이 부부라면, 남은 한 달 동안 이것만 챙겨도 연말정산 환급금이 달라집니다. 첫 번째, 혼인세액공제입니다. 현재 기준으로 2026년 12월 31일까지 혼인신고를 하면 1인당 50만 원, 부부 합산 최대 100만 원을 세금에서 바로 빼줘요. 두 번째, 의료비는 연봉이 낮은 쪽으로 몰아주세요. 의료비는 총급여의 3%를 넘게 써야 공제가 시작되는데, 연봉이 낮을수록 그 기준선이 낮아서 공제받기가 훨씬 쉬워요.세 번째, 남은 12월 카드는 연봉 낮은 쪽 카드로 쓰세요. 카드 소득공제는 총급여의 25%를 넘게 써야 시작되고, 내 명의 카드 사용분만 내가 공제받을 수 있거든요. 부부 상황마다 유리한 쪽이 다를 수 있으니, 연말정산 미리보기 서비스로 꼭 한 번 비교해 보세요. 신혼부부 연말정산 체크리스트, 댓글에 '연말정산' 남겨주시면 보내드릴게요!","ref":""},{"no":"72","title":"축의금 장부, 결혼식 끝나고 바로 이렇게 정리하세요","body":"결혼식 끝나고 축의금 정리 미뤄두면, 나중에 누가 얼마 냈는지 몰라서 정말 곤란해집니다. 몇 년 뒤 그분 결혼식에 갈 때 꼭 필요한 기록이거든요. 정리는 결혼식 끝나고 일주일 안에 하는 게 좋아요. 방명록, 봉투, 계좌이체 내역을 한곳에 모아서 이름, 관계, 금액, 참석 여부를 엑셀로 정리하세요. 이때 신랑 측, 신부 측, 부모님 손님을 따로 나눠두면 나중에 축의금 정산할 때도 깔끔합니다. 그리고 정리하면서 감사 연락 보낼 분들도 같이 체크해두세요. 바로 쓸 수 있는 [축의금 장부 엑셀 양식], 댓글에 '장부' 남겨주시면 보내드릴게요!","ref":""}]</script>
 <script>
 {
 const $=id=>document.getElementById(id);
-const SAMPLE=`안녕하세요, 여러분!
+// TSV parser that handles quoted multi-line cells (Google Sheets copy format)
+function parseTSV(s){
+  const rows=[];let row=[],cell='',q=false,i=0;
+  s=s.replace(/\r\n?/g,'\n');
+  while(i<s.length){
+    const c=s[i];
+    if(q){
+      if(c==='"'){if(s[i+1]==='"'){cell+='"';i+=2;continue}q=false;i++;continue}
+      cell+=c;i++;continue;
+    }
+    if(c==='"'&&cell===''){q=true;i++;continue}
+    if(c==='\t'){row.push(cell);cell='';i++;continue}
+    if(c==='\n'){row.push(cell);rows.push(row);row=[];cell='';i++;continue}
+    cell+=c;i++;
+  }
+  if(cell!==''||row.length){row.push(cell);rows.push(row)}
+  return rows;
+}
+function toItems(s){
+  return parseTSV(s).filter(r=>/^\s*\d+\s*$/.test(r[0]||'')&&(r[2]||'').trim())
+    .map(r=>({no:r[0].trim(),title:(r[1]||'').replace(/\s*\n\s*/g,' ').trim(),body:(r[2]||'').trim(),ref:(r[3]||'').trim()}));
+}
 
-오늘 소개해 드릴 제품은
-제가 직접 써보고
-정말 자신 있게 추천드리는
-제품입니다.
 
-(예시 대본입니다. ‘대본’ 버튼을 눌러 본인 대본으로 바꾸세요.)
-
-렌즈 바로 아래
-노란 줄만 읽으면
-눈동자가 거의 움직이지 않아요.
-
-감사합니다!`;
+const SEED=JSON.parse(document.getElementById('seed').textContent);
 const D={w:62,mk:12,vis:3,fs:30,lh:1.4,sp:30,cd:true,pv:true,back:false,hiq:true};
-let S={...D};try{Object.assign(S,JSON.parse(localStorage.getItem('pcam.set')||'{}'))}catch(e){}
-let text=SAMPLE;try{const t=localStorage.getItem('pcam.txt');if(t!==null)text=t}catch(e){}
-const stage=$('stage'),col=$('col'),txt=$('txt'),mark=$('mark'),hud=$('hud'),bar=$('bar'),vid=$('vid'),prev=$('prev'),pmsg=$('pmsg');
+const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
+let S={...D,...(LS('pcam.set')||{})};
+let items=LS('pcam.items')||SEED, done=LS('pcam.done')||{}, edits=LS('pcam.edits')||{}, cur=LS('pcam.cur')||0;
+let conn=LS('pcam.conn')||'';
+if(cur>=items.length)cur=0;
+const stage=$('stage'),col=$('col'),txt=$('txt'),mark=$('mark'),hud=$('hud'),bar=$('bar'),info=$('info'),vid=$('vid'),prev=$('prev'),pmsg=$('pmsg');
 const R=['w','mk','vis','fs','lh','sp'],C=['cd','pv','back','hiq'];
 const F={w:v=>v+'%',mk:v=>v+'%',vis:v=>v+'줄',fs:v=>v+'px',lh:v=>(+v).toFixed(2),sp:v=>v};
-let pos=0,playing=false,last=0,cdT=null,stream=null,rec=null,chunks=[],recStart=0,recT=null,wake=null,hideT=null,outBlob=null,outType='';
-const save=()=>{try{localStorage.setItem('pcam.set',JSON.stringify(S))}catch(e){}};
+let pos=0,playing=false,last=0,cdT=null,stream=null,rec=null,chunks=[],recStart=0,recT=null,wake=null,hideT=null,outBlob=null,outType='',outName='',uploaded=false;
+const save=()=>LS('pcam.set',S);
+const item=()=>items[cur]||{no:'',title:'',body:''};
+const bodyOf=it=>edits[it.no]!==undefined?edits[it.no]:it.body;
 
-function render(){txt.textContent=text;const e=document.createElement('div');e.className='end';e.textContent='■ 끝';txt.appendChild(e);apply()}
+function render(){
+  txt.textContent='';
+  const lines=bodyOf(item()).split('\n');
+  for(const L of lines){
+    const d=document.createElement('div');d.className='ln';
+    const t=L.trim();
+    if(/^\[/.test(t)||(/^[(（].*[)）]$/.test(t)&&!/^\(마무리/.test(t))){d.className='ln dir';d.textContent=t}
+    else{
+      const m=t.match(/^(\[[^\]]*\]|\([^)]*\))\s*(.*)$/);
+      if(m){const sp=document.createElement('span');sp.className='tag';sp.textContent=m[1]+' ';d.appendChild(sp);d.appendChild(document.createTextNode(m[2]))}
+      else d.textContent=t||' ';
+    }
+    txt.appendChild(d);
+  }
+  const e=document.createElement('div');e.className='end';e.textContent='■ 끝';txt.appendChild(e);
+  const it=item();
+  $('iT').innerHTML='';const b=document.createElement('b');b.textContent=it.no+' · '+(cur+1)+'/'+items.length;$('iT').appendChild(b);
+  $('iT').appendChild(document.createTextNode(it.title));
+  if(done[it.no]){const k=document.createElement('s');k.textContent='✓';$('iT').appendChild(k)}
+  apply();
+}
+function renderList(){
+  const L=$('list');L.textContent='';
+  items.forEach((it,i)=>{
+    const bt=document.createElement('button');if(i===cur)bt.className='cur';
+    const b=document.createElement('b');b.textContent=it.no;const sp=document.createElement('span');sp.textContent=it.title;const ic=document.createElement('i');ic.textContent=done[it.no]?'✓':'';
+    bt.append(b,sp,ic);bt.addEventListener('click',()=>{go(i);renderList();$('src').value=bodyOf(item())});L.appendChild(bt);
+  });
+}
+function go(i){if(i<0||i>=items.length)return;stop();cur=i;LS('pcam.cur',cur);pos=0;render()}
 function apply(){
   for(const k of R){$(k).value=S[k];$(k+'O').textContent=F[k](S[k])}
   for(const k of C)$(k).checked=S[k];
   const H=stage.clientHeight,lineH=S.fs*S.lh,y=H*S.mk/100;
-  col.style.width=S.w+'%';
-  txt.style.fontSize=S.fs+'px';txt.style.lineHeight=S.lh;
+  col.style.width=S.w+'%';txt.style.fontSize=S.fs+'px';txt.style.lineHeight=S.lh;
   mark.style.top=y+'px';mark.style.width='calc('+S.w+'% + 36px)';
   const a=y-lineH*0.5,b=y+lineH*(S.vis-0.5);
   const m='linear-gradient(to bottom,transparent '+(a-lineH*0.9)+'px,rgba(0,0,0,.35) '+(a-lineH*0.3)+'px,#000 '+a+'px,#000 '+b+'px,transparent '+(b+lineH*0.8)+'px)';
@@ -164,7 +250,7 @@ function draw(){
   hud.textContent='속도 '+S.sp+' · '+(maxPos()?Math.round(pos/maxPos()*100):0)+'%';
   $('bPlay').textContent=playing||cdT?'❚❚':'▶';
 }
-function tick(t){if(!playing)return;const dt=last?(t-last)/1000:0;last=t;pos+=S.sp*dt*(S.fs/30);if(pos>=maxPos()){pos=maxPos();playing=false}draw();if(playing)requestAnimationFrame(tick)}
+function tick(t){if(!playing)return;const dt=last?(t-last)/1000:0;last=t;pos+=S.sp*dt*(S.fs/30);if(pos>=maxPos()){pos=maxPos();playing=false;showBar()}draw();if(playing)requestAnimationFrame(tick)}
 function play(){if(playing)return;if(pos>=maxPos())pos=0;playing=true;last=0;draw();awake(true);showBar();requestAnimationFrame(tick)}
 function stop(){playing=false;if(cdT){clearInterval(cdT);cdT=null;$('count').classList.remove('show')}draw();showBar()}
 function countdown(then){
@@ -174,7 +260,7 @@ function countdown(then){
 }
 function toggleScroll(){if(playing||cdT){stop();return}if(pos===0)countdown(play);else play()}
 async function awake(on){try{if(on&&!wake&&navigator.wakeLock){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}if(!on&&wake){await wake.release();wake=null}}catch(e){}}
-function showBar(){bar.classList.remove('hide');clearTimeout(hideT);if(playing)hideT=setTimeout(()=>bar.classList.add('hide'),2500)}
+function showBar(){bar.classList.remove('hide');info.classList.remove('hide');clearTimeout(hideT);if(playing)hideT=setTimeout(()=>{bar.classList.add('hide');info.classList.add('hide')},2500)}
 function set(k,v){S[k]=v;save();apply()}
 
 /* camera */
@@ -194,57 +280,102 @@ async function startCam(){
 function pickType(){const L=['video/mp4;codecs=avc1,mp4a','video/mp4','video/webm;codecs=vp9,opus','video/webm'];for(const t of L){try{if(window.MediaRecorder&&MediaRecorder.isTypeSupported(t))return t}catch(e){}}return ''}
 function startRec(){
   if(!stream){startCam();return}
-  if(!window.MediaRecorder){alertMsg('이 기기에서는 녹화를 지원하지 않아요.');return}
+  if(!window.MediaRecorder){pmsg.textContent='이 기기에서는 녹화를 지원하지 않아요.';pmsg.style.display='grid';return}
   outType=pickType();chunks=[];
   try{rec=new MediaRecorder(stream,outType?{mimeType:outType,videoBitsPerSecond:S.hiq?8e6:4e6}:{})}catch(e){rec=new MediaRecorder(stream)}
   outType=rec.mimeType||outType||'video/mp4';
   rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-  rec.onstop=finish;
-  rec.start(1000);recStart=Date.now();
+  rec.onstop=finish;rec.start(1000);recStart=Date.now();
   $('bRec').classList.add('on');$('rec').classList.add('on');
   recT=setInterval(()=>{const s=Math.floor((Date.now()-recStart)/1000);$('rec').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},500);
   play();
 }
 function stopRec(){if(rec&&rec.state!=='inactive')rec.stop();clearInterval(recT);$('bRec').classList.remove('on');$('rec').classList.remove('on');stop()}
+function safeName(t){return t.replace(/[\\/:*?"<>|\n\r]+/g,' ').replace(/\s+/g,' ').trim().slice(0,40)}
 function finish(){
-  outBlob=new Blob(chunks,{type:outType});
-  const url=URL.createObjectURL(outBlob),ext=outType.includes('mp4')?'mp4':'webm';
-  const d=new Date(),name='prompter_'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'_'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+'.'+ext;
-  $('outVid').src=url;$('bDl').href=url;$('bDl').download=name;$('bShare').dataset.name=name;
+  outBlob=new Blob(chunks,{type:outType});uploaded=false;
+  const url=URL.createObjectURL(outBlob),ext=outType.includes('mp4')?'mp4':'webm',it=item();
+  const d=new Date(),ts=String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'_'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');
+  outName=(it.no?it.no+'_':'')+safeName(it.title||'prompter')+'_'+ts+'.'+ext;
+  $('outVid').src=url;$('bDl').href=url;$('bDl').download=outName;
+  $('ostat').textContent=outName;$('prog').classList.remove('on');$('prog').firstElementChild.style.width='0';
+  $('bUp').style.display=conn?'block':'none';$('bUp').disabled=false;$('bUp').textContent='원본소스에 올리기';
+  $('bNext').textContent=cur<items.length-1?'완료 · 다음 대본 ▶':'완료 · 마지막 대본이에요';
   $('out').classList.add('open');
 }
-function alertMsg(m){pmsg.textContent=m;pmsg.style.display='grid';prev.style.display='block'}
+/* drive upload via Apps Script resumable session */
+async function upload(){
+  if(!outBlob||!conn)return;
+  const [url,key]=conn.split('#');
+  const bt=$('bUp'),st=$('ostat'),pg=$('prog'),bar_=pg.firstElementChild;
+  bt.disabled=true;bt.textContent='올리는 중…';pg.classList.add('on');st.textContent='드라이브 연결 중…';
+  try{
+    const r=await fetch(url,{method:'POST',body:JSON.stringify({key,name:outName,mimeType:outBlob.type||'video/mp4',size:outBlob.size,origin:location.origin})});
+    const j=await r.json();if(!j.url)throw new Error(j.error||'업로드 주소를 받지 못했어요');
+    const CH=8*1024*1024,N=outBlob.size;let off=0;
+    while(off<N){
+      const end=Math.min(off+CH,N);
+      const res=await fetch(j.url,{method:'PUT',headers:{'Content-Range':'bytes '+off+'-'+(end-1)+'/'+N},body:outBlob.slice(off,end)});
+      if(res.status===308){const rg=res.headers.get('Range');off=rg?(+rg.split('-')[1]+1):end}
+      else if(res.ok){off=N}
+      else throw new Error('HTTP '+res.status);
+      bar_.style.width=Math.round(off/N*100)+'%';st.textContent='올리는 중… '+Math.round(off/N*100)+'%';
+    }
+    uploaded=true;done[item().no]=true;LS('pcam.done',done);
+    st.textContent='✓ 원본소스에 올렸어요 — '+outName;bt.textContent='올리기 완료';
+  }catch(e){
+    st.textContent='업로드 실패: '+e.message+' — 다시 누르거나 ‘저장 / 공유’ → Drive로 보내 주세요.';
+    bt.disabled=false;bt.textContent='다시 올리기';
+  }
+}
+$('bUp').addEventListener('click',upload);
 $('bRec').addEventListener('click',e=>{e.stopPropagation();if(rec&&rec.state==='recording'){stopRec();return}pos=0;draw();countdown(startRec)});
 $('bShare').addEventListener('click',async()=>{
   if(!outBlob)return;
-  const f=new File([outBlob],$('bShare').dataset.name||'prompter.mp4',{type:outBlob.type});
+  const f=new File([outBlob],outName||'prompter.mp4',{type:outBlob.type});
   try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e.name==='AbortError')return}
   $('bDl').click();
 });
 $('bClose').addEventListener('click',()=>{$('out').classList.remove('open');pos=0;draw()});
+$('bNext').addEventListener('click',()=>{
+  done[item().no]=true;LS('pcam.done',done);$('out').classList.remove('open');
+  if(cur<items.length-1)go(cur+1);else render();
+});
 
 /* touch on stage */
 let dy=null,mv=0;
-stage.addEventListener('pointerdown',e=>{if(e.target.closest('#bar,#prev'))return;dy=e.clientY;mv=0});
+stage.addEventListener('pointerdown',e=>{if(e.target.closest('#bar,#prev,#info'))return;dy=e.clientY;mv=0});
 stage.addEventListener('pointermove',e=>{if(dy===null)return;const d=dy-e.clientY;dy=e.clientY;mv+=Math.abs(d);if(mv>8){pos+=d;draw()}});
 stage.addEventListener('pointerup',()=>{if(dy===null)return;dy=null;if(mv<=8){if(!(rec&&rec.state==='recording'))toggleScroll();else{playing?stop():play()}showBar()}});
 stage.addEventListener('pointercancel',()=>dy=null);
 prev.addEventListener('click',e=>{e.stopPropagation();prev.classList.toggle('big')});
 const cb=(id,f)=>$(id).addEventListener('click',e=>{e.stopPropagation();f();showBar()});
+const recording=()=>rec&&rec.state==='recording';
 cb('bPlay',toggleScroll);cb('bTop',()=>{stop();pos=0;draw()});
 cb('bSlow',()=>set('sp',Math.max(5,S.sp-5)));cb('bFast',()=>set('sp',Math.min(200,S.sp+5)));
-cb('bSet',()=>{stop();$('sheet').classList.add('open')});
-$('bDone').addEventListener('click',()=>{$('sheet').classList.remove('open');apply()});
+cb('iPrev',()=>{if(!recording())go(cur-1)});cb('iNext',()=>{if(!recording())go(cur+1)});
+cb('bSet',()=>{if(recording())return;stop();$('src').value=bodyOf(item());renderList();connStat();$('sheet').classList.add('open')});
+$('bDone').addEventListener('click',()=>{$('sheet').classList.remove('open');render()});
 
 /* settings */
-const src=$('src');src.value=text;
-src.addEventListener('input',()=>{text=src.value;try{localStorage.setItem('pcam.txt',text)}catch(e){}render()});
+const src=$('src');
+src.addEventListener('input',()=>{edits[item().no]=src.value;LS('pcam.edits',edits);render()});
+$('bRevert').addEventListener('click',()=>{delete edits[item().no];LS('pcam.edits',edits);src.value=bodyOf(item());render()});
+$('bImp').addEventListener('click',()=>{
+  const n=toItems($('imp').value);
+  if(!n.length){$('imp').value='';$('imp').placeholder='번호·제목·대본 칸을 찾지 못했어요. 시트에서 세 칸을 함께 복사해 주세요.';return}
+  items=n;LS('pcam.items',items);edits={};LS('pcam.edits',edits);cur=0;LS('pcam.cur',0);$('imp').value='';
+  renderList();go(0);src.value=bodyOf(item());
+});
+function connStat(){$('conn').value=conn;$('connS').textContent=conn?'✓ 연결됨 — 녹화 후 ‘원본소스에 올리기’로 바로 올라가요.':'연결 안 됨 — 연결 코드를 붙여넣으면 ‘원본소스에 올리기’ 버튼이 생겨요.'}
+$('conn').addEventListener('input',e=>{const v=e.target.value.trim();conn=/^https:\/\/script\.google\.com\/.+#.+/.test(v)?v:'';LS('pcam.conn',conn);connStat();if(v&&!conn)$('connS').textContent='코드 형식이 맞지 않아요. 받은 코드를 그대로 붙여넣어 주세요.'});
 for(const k of R)$(k).addEventListener('input',e=>set(k,+e.target.value));
 for(const k of C)$(k).addEventListener('change',e=>{set(k,e.target.checked);if(k==='back'||k==='hiq')startCam()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(playing)awake(true);if(!stream||stream.getVideoTracks().every(t=>t.readyState==='ended'))startCam()}});
 const ro=new ResizeObserver(()=>apply());ro.observe(stage);
 render();startCam();
 }
+
 </script>
 </body>
 </html>
