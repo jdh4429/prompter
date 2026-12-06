@@ -64,6 +64,10 @@ input[type=text]{width:100%;min-height:46px;background:#0d0d0f;color:var(--ink);
 #prog.on{display:block}
 #prog i{display:block;height:100%;width:0;background:#4cd964;transition:width .2s}
 #ostat{font-size:14px;color:var(--ink);text-align:center;min-height:1.4em}
+#mic{position:absolute;left:8px;right:8px;bottom:8px;height:6px;border-radius:3px;background:rgba(0,0,0,.55);overflow:hidden}
+#mic i{display:block;height:100%;width:0;background:#4cd964;transition:width .08s}
+#micw{position:absolute;left:12px;right:12px;top:calc(var(--st) + 36px);text-align:center;font-size:13px;color:#fff;background:rgba(255,59,48,.85);border-radius:10px;padding:8px;display:none}
+#micw.on{display:block}
 /* settings sheet */
 #sheet{position:fixed;inset:0;background:var(--panel);z-index:20;overflow-y:auto;padding:calc(var(--st) + 14px) 16px calc(var(--sb) + 24px);display:none}
 #sheet.open{display:block}
@@ -92,7 +96,8 @@ input[type=range]{width:100%;accent-color:var(--mark);height:30px}
 <div id="stage">
   <div id="col"><div id="txt"></div></div>
   <div id="mark"></div>
-  <div id="prev" class="mir"><video id="vid" playsinline muted autoplay></video><div class="msg" id="pmsg">카메라 준비 중…</div></div>
+  <div id="prev" class="mir"><video id="vid" playsinline muted autoplay></video><div class="msg" id="pmsg">카메라 준비 중…</div><div id="mic"><i></i></div></div>
+  <div id="micw"></div>
   <div id="rec">00:00</div>
   <div id="hud"></div>
   <div id="count"></div>
@@ -264,30 +269,74 @@ function showBar(){bar.classList.remove('hide');info.classList.remove('hide');cl
 function set(k,v){S[k]=v;save();apply()}
 
 /* camera */
+let actx=null,anal=null,abuf=null,silentSince=0;
+function audioOK(){const a=stream&&stream.getAudioTracks()[0];return !!(a&&a.readyState==='live'&&!a.muted&&a.enabled)}
+function videoOK(){const v=stream&&stream.getVideoTracks()[0];return !!(v&&v.readyState==='live'&&!v.muted)}
 async function startCam(){
   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){pmsg.textContent='이 브라우저에서는 카메라를 쓸 수 없어요. Safari로 열어 주세요.';return}
   pmsg.textContent='카메라 준비 중…';pmsg.style.display='grid';
   const v={facingMode:S.back?'environment':'user',width:{ideal:S.hiq?1920:1280},height:{ideal:S.hiq?1080:720},frameRate:{ideal:30}};
-  try{stream=await navigator.mediaDevices.getUserMedia({video:v,audio:{echoCancellation:true,noiseSuppression:true}})}
+  try{stream=await navigator.mediaDevices.getUserMedia({video:v,audio:true})}
   catch(e){
     try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:S.back?'environment':'user'},audio:true})}
-    catch(e2){pmsg.textContent='카메라·마이크 권한이 필요해요. 설정 → Safari → 카메라/마이크를 ‘허용’으로 바꾼 뒤 새로고침하세요.';return}
+    catch(e2){
+      try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:S.back?'environment':'user'}})}
+      catch(e3){pmsg.textContent='카메라 권한이 필요해요. 설정 → Safari → 카메라를 ‘허용’으로 바꾼 뒤 새로고침하세요.';return}
+    }
+  }
+  if(!stream.getAudioTracks().length){
+    try{const a=await navigator.mediaDevices.getUserMedia({audio:true});a.getAudioTracks().forEach(t=>stream.addTrack(t))}catch(e){}
   }
   vid.srcObject=stream;try{await vid.play()}catch(e){}
   pmsg.style.display='none';
+  hookMeter();micWarn();
 }
-function pickType(){const L=['video/mp4;codecs=avc1,mp4a','video/mp4','video/webm;codecs=vp9,opus','video/webm'];for(const t of L){try{if(window.MediaRecorder&&MediaRecorder.isTypeSupported(t))return t}catch(e){}}return ''}
-function startRec(){
-  if(!stream){startCam();return}
+function micWarn(){
+  const w=$('micw');
+  if(!stream||!stream.getAudioTracks().length){w.textContent='🎤 마이크가 꺼져 있어요 — 설정 → Safari → 마이크 ‘허용’ 후 새로고침';w.classList.add('on')}
+  else{w.textContent='';w.classList.remove('on')}
+}
+function hookMeter(){
+  try{
+    if(!stream||!stream.getAudioTracks().length)return;
+    if(!actx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;actx=new AC()}
+    const src=actx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
+    anal=actx.createAnalyser();anal.fftSize=512;abuf=new Uint8Array(anal.fftSize);src.connect(anal);
+  }catch(e){}
+}
+function meterLoop(){
+  requestAnimationFrame(meterLoop);
+  if(!anal)return;
+  if(actx&&actx.state==='suspended')return;
+  anal.getByteTimeDomainData(abuf);let m=0;for(let k=0;k<abuf.length;k++){const d=Math.abs(abuf[k]-128);if(d>m)m=d}
+  const lv=Math.min(1,m/50);$('mic').firstElementChild.style.width=Math.round(lv*100)+'%';
+  if(rec&&rec.state==='recording'){
+    if(lv<0.02){if(!silentSince)silentSince=Date.now();else if(Date.now()-silentSince>4000)$('rec').dataset.w='1'}
+    else{silentSince=0;delete $('rec').dataset.w}
+  }
+}
+requestAnimationFrame(meterLoop);
+document.addEventListener('pointerdown',()=>{try{if(actx&&actx.state==='suspended')actx.resume()}catch(e){}},true);
+function pickType(){
+  const ua=navigator.userAgent,safari=/iPhone|iPad|Macintosh/.test(ua)&&!/Chrome|CriOS|Android/.test(ua);
+  const L=safari?['video/mp4']:['video/mp4','video/webm;codecs=vp8,opus','video/webm'];
+  for(const t of L){try{if(window.MediaRecorder&&MediaRecorder.isTypeSupported(t))return t}catch(e){}}return ''
+}
+async function startRec(){
+  if(!stream||!videoOK()||!audioOK()){await startCam()}
+  if(!stream)return;
+  if(!audioOK()){micWarn();if(!stream.getAudioTracks().length)return}
   if(!window.MediaRecorder){pmsg.textContent='이 기기에서는 녹화를 지원하지 않아요.';pmsg.style.display='grid';return}
-  outType=pickType();chunks=[];
-  try{rec=new MediaRecorder(stream,outType?{mimeType:outType,videoBitsPerSecond:S.hiq?8e6:4e6}:{})}catch(e){rec=new MediaRecorder(stream)}
+  try{if(actx&&actx.state==='suspended')await actx.resume()}catch(e){}
+  outType=pickType();chunks=[];silentSince=0;delete $('rec').dataset.w;
+  const opt=outType?{mimeType:outType,videoBitsPerSecond:S.hiq?8e6:4e6,audioBitsPerSecond:128000}:{};
+  try{rec=new MediaRecorder(stream,opt)}catch(e){rec=new MediaRecorder(stream)}
   outType=rec.mimeType||outType||'video/mp4';
   rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-  rec.onstop=finish;rec.start(1000);recStart=Date.now();
+  rec.onstop=finish;rec.start();recStart=Date.now();
   $('bRec').classList.add('on');$('rec').classList.add('on');
-  recT=setInterval(()=>{const s=Math.floor((Date.now()-recStart)/1000);$('rec').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},500);
+  recT=setInterval(()=>{const s=Math.floor((Date.now()-recStart)/1000);$('rec').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')+($('rec').dataset.w?'  🎤 소리가 안 들어와요':'')},500);
   play();
 }
 function stopRec(){if(rec&&rec.state!=='inactive')rec.stop();clearInterval(recT);$('bRec').classList.remove('on');$('rec').classList.remove('on');stop()}
@@ -329,7 +378,7 @@ async function upload(){
   }
 }
 $('bUp').addEventListener('click',upload);
-$('bRec').addEventListener('click',e=>{e.stopPropagation();if(rec&&rec.state==='recording'){stopRec();return}pos=0;draw();countdown(startRec)});
+$('bRec').addEventListener('click',e=>{e.stopPropagation();if(rec&&rec.state==='recording'){stopRec();return}pos=0;draw();try{if(actx&&actx.state==='suspended')actx.resume()}catch(x){}countdown(()=>{startRec()})});
 $('bShare').addEventListener('click',async()=>{
   if(!outBlob)return;
   const f=new File([outBlob],outName||'prompter.mp4',{type:outBlob.type});
@@ -371,7 +420,7 @@ function connStat(){$('conn').value=conn;$('connS').textContent=conn?'✓ 연결
 $('conn').addEventListener('input',e=>{const v=e.target.value.trim();conn=/^https:\/\/script\.google\.com\/.+#.+/.test(v)?v:'';LS('pcam.conn',conn);connStat();if(v&&!conn)$('connS').textContent='코드 형식이 맞지 않아요. 받은 코드를 그대로 붙여넣어 주세요.'});
 for(const k of R)$(k).addEventListener('input',e=>set(k,+e.target.value));
 for(const k of C)$(k).addEventListener('change',e=>{set(k,e.target.checked);if(k==='back'||k==='hiq')startCam()});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(playing)awake(true);if(!stream||stream.getVideoTracks().every(t=>t.readyState==='ended'))startCam()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(playing)awake(true);if(!(rec&&rec.state==='recording')&&(!videoOK()||!audioOK()))startCam()}});
 const ro=new ResizeObserver(()=>apply());ro.observe(stage);
 render();startCam();
 }
