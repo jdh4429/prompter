@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="프롬프터">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>카메라 프롬프터</title>
+<style>
+:root{--tally:#ff3b30;--mark:#ffd60a;--ink:#f4f4f4;--mut:#9a9aa2;--panel:#161618;--line:#2c2c30;
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden;overscroll-behavior:none}
+#stage{position:fixed;inset:0;touch-action:none;-webkit-user-select:none;user-select:none}
+#col{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%)}
+#txt{position:absolute;left:0;right:0;top:0;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;font-weight:700;text-align:center;will-change:transform}
+#txt .end{color:var(--tally);font-size:.6em;padding:1em 0 80vh}
+#mark{position:absolute;left:50%;transform:translateX(-50%);height:0;pointer-events:none}
+#mark::before,#mark::after{content:"";position:absolute;top:-8px;border:8px solid transparent}
+#mark::before{left:0;border-left-color:var(--mark)}#mark::after{right:0;border-right-color:var(--mark)}
+#prev{position:absolute;right:12px;bottom:calc(92px + var(--sb));width:26vw;max-width:150px;aspect-ratio:9/16;border-radius:12px;overflow:hidden;background:#111;border:1px solid #333;transition:width .25s}
+#prev.big{width:62vw;max-width:340px}
+#prev video{width:100%;height:100%;object-fit:cover;display:block}
+#prev.mir video{transform:scaleX(-1)}
+#prev .msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:12px;color:var(--mut);padding:8px}
+#rec{position:absolute;left:14px;top:calc(var(--st) + 10px);font-size:14px;font-weight:700;color:var(--tally);display:none;font-variant-numeric:tabular-nums}
+#rec.on{display:block}
+#rec::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--tally);margin-right:6px;animation:bl 1s infinite}
+@keyframes bl{50%{opacity:.2}}
+#hud{position:absolute;right:14px;top:calc(var(--st) + 10px);font-size:12px;color:#666;font-variant-numeric:tabular-nums}
+#count{position:absolute;inset:0;display:none;place-items:center;font-size:42vw;font-weight:800;color:var(--tally);pointer-events:none}
+#count.show{display:grid}
+#bar{position:absolute;left:0;right:0;bottom:0;padding:10px 10px calc(10px + var(--sb));display:flex;justify-content:center;align-items:center;gap:8px;background:linear-gradient(transparent,rgba(0,0,0,.85) 35%);transition:opacity .3s}
+#bar.hide{opacity:0;pointer-events:none}
+button{font:inherit;color:var(--ink);background:#26262b;border:0;border-radius:12px;min-width:46px;min-height:46px;padding:0 10px;font-size:17px}
+#bRec{width:64px;height:64px;border-radius:50%;background:transparent;border:4px solid #fff;padding:0;display:grid;place-items:center}
+#bRec i{display:block;width:48px;height:48px;border-radius:50%;background:var(--tally);transition:all .2s}
+#bRec.on i{width:26px;height:26px;border-radius:6px}
+/* settings sheet */
+#sheet{position:fixed;inset:0;background:var(--panel);z-index:20;overflow-y:auto;padding:calc(var(--st) + 14px) 16px calc(var(--sb) + 24px);display:none}
+#sheet.open{display:block}
+#sheet h1{font-size:22px;margin:0 0 4px}
+#sheet p.sub{color:var(--mut);font-size:13px;margin:0 0 14px}
+textarea{width:100%;min-height:34vh;background:#0d0d0f;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;font:16px/1.6 inherit;font-family:inherit}
+.row{display:grid;grid-template-columns:6.8em minmax(0,1fr) 3.8em;gap:10px;align-items:center;font-size:14px;margin:10px 0}
+.row output{text-align:right;color:var(--mut);white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--mark);height:30px}
+.chk{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin:12px 0}
+.chk label{display:flex;align-items:center;gap:6px;min-height:34px}
+.chk input{width:20px;height:20px;accent-color:var(--mark)}
+.sect{font-size:13px;color:var(--mut);margin:18px 0 0}
+.done{width:100%;margin-top:16px;background:var(--tally);font-weight:800;min-height:52px}
+/* result sheet */
+#out{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(var(--st) + 16px) 16px calc(var(--sb) + 16px)}
+#out.open{display:flex}
+#out video{max-width:100%;max-height:62vh;border-radius:12px;background:#111}
+#out .btns{display:flex;gap:8px;width:100%;max-width:420px}
+#out .btns button,#out .btns a{flex:1;min-height:52px;display:grid;place-items:center;border-radius:12px;text-decoration:none;color:var(--ink);background:#26262b;font-size:16px}
+#out .btns .pri{background:var(--tally);font-weight:800}
+#out small{color:var(--mut);font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="col"><div id="txt"></div></div>
+  <div id="mark"></div>
+  <div id="prev" class="mir"><video id="vid" playsinline muted autoplay></video><div class="msg" id="pmsg">카메라 준비 중…</div></div>
+  <div id="rec">00:00</div>
+  <div id="hud"></div>
+  <div id="count"></div>
+  <div id="bar">
+    <button id="bSet" aria-label="대본·설정">대본</button>
+    <button id="bTop" aria-label="처음으로">⏮</button>
+    <button id="bSlow" aria-label="느리게">－</button>
+    <button id="bRec" aria-label="녹화 시작/정지"><i></i></button>
+    <button id="bFast" aria-label="빠르게">＋</button>
+    <button id="bPlay" aria-label="스크롤만 재생/정지">▶</button>
+  </div>
+</div>
+
+<div id="sheet">
+  <h1>대본 · 설정</h1>
+  <p class="sub">글자는 카메라 렌즈 바로 아래 노란 화살표 줄을 지나갑니다. 그 줄만 읽으세요.</p>
+  <textarea id="src" placeholder="대본을 붙여넣으세요"></textarea>
+  <div class="sect">시선 (눈동자 덜 움직이게)</div>
+  <div class="row"><label for="w">자막 폭</label><input id="w" type="range" min="40" max="100" step="1"><output id="wO"></output></div>
+  <div class="row"><label for="mk">읽는 줄 높이</label><input id="mk" type="range" min="6" max="40" step="1"><output id="mkO"></output></div>
+  <div class="row"><label for="vis">보이는 줄 수</label><input id="vis" type="range" min="1" max="8" step="1"><output id="visO"></output></div>
+  <div class="sect">글자 · 속도</div>
+  <div class="row"><label for="fs">글자 크기</label><input id="fs" type="range" min="18" max="64" step="1"><output id="fsO"></output></div>
+  <div class="row"><label for="lh">줄 간격</label><input id="lh" type="range" min="1.1" max="2" step="0.05"><output id="lhO"></output></div>
+  <div class="row"><label for="sp">속도</label><input id="sp" type="range" min="5" max="200" step="5"><output id="spO"></output></div>
+  <div class="chk">
+    <label><input type="checkbox" id="cd">3초 카운트다운</label>
+    <label><input type="checkbox" id="pv">내 모습 미리보기</label>
+    <label><input type="checkbox" id="back">후면 카메라</label>
+    <label><input type="checkbox" id="hiq">고화질(1080p)</label>
+  </div>
+  <button class="done" id="bDone">완료</button>
+</div>
+
+<div id="out">
+  <video id="outVid" playsinline controls></video>
+  <div class="btns">
+    <button class="pri" id="bShare">사진앱에 저장 / 공유</button>
+  </div>
+  <div class="btns">
+    <a id="bDl" download="prompter.mp4">파일로 받기</a>
+    <button id="bClose">다시 찍기</button>
+  </div>
+  <small>‘저장/공유’를 누른 뒤 ‘비디오 저장’을 고르면 사진앱에 들어가요.</small>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const SAMPLE=`안녕하세요, 여러분!
+
+오늘 소개해 드릴 제품은
+제가 직접 써보고
+정말 자신 있게 추천드리는
+제품입니다.
+
+(예시 대본입니다. ‘대본’ 버튼을 눌러 본인 대본으로 바꾸세요.)
+
+렌즈 바로 아래
+노란 줄만 읽으면
+눈동자가 거의 움직이지 않아요.
+
+감사합니다!`;
+const D={w:62,mk:12,vis:3,fs:30,lh:1.4,sp:30,cd:true,pv:true,back:false,hiq:true};
+let S={...D};try{Object.assign(S,JSON.parse(localStorage.getItem('pcam.set')||'{}'))}catch(e){}
+let text=SAMPLE;try{const t=localStorage.getItem('pcam.txt');if(t!==null)text=t}catch(e){}
+const stage=$('stage'),col=$('col'),txt=$('txt'),mark=$('mark'),hud=$('hud'),bar=$('bar'),vid=$('vid'),prev=$('prev'),pmsg=$('pmsg');
+const R=['w','mk','vis','fs','lh','sp'],C=['cd','pv','back','hiq'];
+const F={w:v=>v+'%',mk:v=>v+'%',vis:v=>v+'줄',fs:v=>v+'px',lh:v=>(+v).toFixed(2),sp:v=>v};
+let pos=0,playing=false,last=0,cdT=null,stream=null,rec=null,chunks=[],recStart=0,recT=null,wake=null,hideT=null,outBlob=null,outType='';
+const save=()=>{try{localStorage.setItem('pcam.set',JSON.stringify(S))}catch(e){}};
+
+function render(){txt.textContent=text;const e=document.createElement('div');e.className='end';e.textContent='■ 끝';txt.appendChild(e);apply()}
+function apply(){
+  for(const k of R){$(k).value=S[k];$(k+'O').textContent=F[k](S[k])}
+  for(const k of C)$(k).checked=S[k];
+  const H=stage.clientHeight,lineH=S.fs*S.lh,y=H*S.mk/100;
+  col.style.width=S.w+'%';
+  txt.style.fontSize=S.fs+'px';txt.style.lineHeight=S.lh;
+  mark.style.top=y+'px';mark.style.width='calc('+S.w+'% + 36px)';
+  const a=y-lineH*0.5,b=y+lineH*(S.vis-0.5);
+  const m='linear-gradient(to bottom,transparent '+(a-lineH*0.9)+'px,rgba(0,0,0,.35) '+(a-lineH*0.3)+'px,#000 '+a+'px,#000 '+b+'px,transparent '+(b+lineH*0.8)+'px)';
+  col.style.webkitMaskImage=m;col.style.maskImage=m;
+  prev.style.display=S.pv?'block':'none';prev.classList.toggle('mir',!S.back);
+  draw();
+}
+const maxPos=()=>Math.max(0,txt.scrollHeight-stage.clientHeight*0.8);
+function draw(){
+  pos=Math.min(Math.max(pos,0),maxPos());
+  const y=stage.clientHeight*S.mk/100-S.fs*S.lh*0.5;
+  txt.style.transform='translateY('+(y-pos)+'px)';
+  hud.textContent='속도 '+S.sp+' · '+(maxPos()?Math.round(pos/maxPos()*100):0)+'%';
+  $('bPlay').textContent=playing||cdT?'❚❚':'▶';
+}
+function tick(t){if(!playing)return;const dt=last?(t-last)/1000:0;last=t;pos+=S.sp*dt*(S.fs/30);if(pos>=maxPos()){pos=maxPos();playing=false}draw();if(playing)requestAnimationFrame(tick)}
+function play(){if(playing)return;if(pos>=maxPos())pos=0;playing=true;last=0;draw();awake(true);showBar();requestAnimationFrame(tick)}
+function stop(){playing=false;if(cdT){clearInterval(cdT);cdT=null;$('count').classList.remove('show')}draw();showBar()}
+function countdown(then){
+  if(!S.cd){then();return}
+  let n=3;const c=$('count');c.textContent=n;c.classList.add('show');
+  cdT=setInterval(()=>{n--;if(n<=0){clearInterval(cdT);cdT=null;c.classList.remove('show');then()}else c.textContent=n},1000);draw();
+}
+function toggleScroll(){if(playing||cdT){stop();return}if(pos===0)countdown(play);else play()}
+async function awake(on){try{if(on&&!wake&&navigator.wakeLock){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}if(!on&&wake){await wake.release();wake=null}}catch(e){}}
+function showBar(){bar.classList.remove('hide');clearTimeout(hideT);if(playing)hideT=setTimeout(()=>bar.classList.add('hide'),2500)}
+function set(k,v){S[k]=v;save();apply()}
+
+/* camera */
+async function startCam(){
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){pmsg.textContent='이 브라우저에서는 카메라를 쓸 수 없어요. Safari로 열어 주세요.';return}
+  pmsg.textContent='카메라 준비 중…';pmsg.style.display='grid';
+  const v={facingMode:S.back?'environment':'user',width:{ideal:S.hiq?1920:1280},height:{ideal:S.hiq?1080:720},frameRate:{ideal:30}};
+  try{stream=await navigator.mediaDevices.getUserMedia({video:v,audio:{echoCancellation:true,noiseSuppression:true}})}
+  catch(e){
+    try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:S.back?'environment':'user'},audio:true})}
+    catch(e2){pmsg.textContent='카메라·마이크 권한이 필요해요. 설정 → Safari → 카메라/마이크를 ‘허용’으로 바꾼 뒤 새로고침하세요.';return}
+  }
+  vid.srcObject=stream;try{await vid.play()}catch(e){}
+  pmsg.style.display='none';
+}
+function pickType(){const L=['video/mp4;codecs=avc1,mp4a','video/mp4','video/webm;codecs=vp9,opus','video/webm'];for(const t of L){try{if(window.MediaRecorder&&MediaRecorder.isTypeSupported(t))return t}catch(e){}}return ''}
+function startRec(){
+  if(!stream){startCam();return}
+  if(!window.MediaRecorder){alertMsg('이 기기에서는 녹화를 지원하지 않아요.');return}
+  outType=pickType();chunks=[];
+  try{rec=new MediaRecorder(stream,outType?{mimeType:outType,videoBitsPerSecond:S.hiq?8e6:4e6}:{})}catch(e){rec=new MediaRecorder(stream)}
+  outType=rec.mimeType||outType||'video/mp4';
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  rec.onstop=finish;
+  rec.start(1000);recStart=Date.now();
+  $('bRec').classList.add('on');$('rec').classList.add('on');
+  recT=setInterval(()=>{const s=Math.floor((Date.now()-recStart)/1000);$('rec').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},500);
+  play();
+}
+function stopRec(){if(rec&&rec.state!=='inactive')rec.stop();clearInterval(recT);$('bRec').classList.remove('on');$('rec').classList.remove('on');stop()}
+function finish(){
+  outBlob=new Blob(chunks,{type:outType});
+  const url=URL.createObjectURL(outBlob),ext=outType.includes('mp4')?'mp4':'webm';
+  const d=new Date(),name='prompter_'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'_'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+'.'+ext;
+  $('outVid').src=url;$('bDl').href=url;$('bDl').download=name;$('bShare').dataset.name=name;
+  $('out').classList.add('open');
+}
+function alertMsg(m){pmsg.textContent=m;pmsg.style.display='grid';prev.style.display='block'}
+$('bRec').addEventListener('click',e=>{e.stopPropagation();if(rec&&rec.state==='recording'){stopRec();return}pos=0;draw();countdown(startRec)});
+$('bShare').addEventListener('click',async()=>{
+  if(!outBlob)return;
+  const f=new File([outBlob],$('bShare').dataset.name||'prompter.mp4',{type:outBlob.type});
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e.name==='AbortError')return}
+  $('bDl').click();
+});
+$('bClose').addEventListener('click',()=>{$('out').classList.remove('open');pos=0;draw()});
+
+/* touch on stage */
+let dy=null,mv=0;
+stage.addEventListener('pointerdown',e=>{if(e.target.closest('#bar,#prev'))return;dy=e.clientY;mv=0});
+stage.addEventListener('pointermove',e=>{if(dy===null)return;const d=dy-e.clientY;dy=e.clientY;mv+=Math.abs(d);if(mv>8){pos+=d;draw()}});
+stage.addEventListener('pointerup',()=>{if(dy===null)return;dy=null;if(mv<=8){if(!(rec&&rec.state==='recording'))toggleScroll();else{playing?stop():play()}showBar()}});
+stage.addEventListener('pointercancel',()=>dy=null);
+prev.addEventListener('click',e=>{e.stopPropagation();prev.classList.toggle('big')});
+const cb=(id,f)=>$(id).addEventListener('click',e=>{e.stopPropagation();f();showBar()});
+cb('bPlay',toggleScroll);cb('bTop',()=>{stop();pos=0;draw()});
+cb('bSlow',()=>set('sp',Math.max(5,S.sp-5)));cb('bFast',()=>set('sp',Math.min(200,S.sp+5)));
+cb('bSet',()=>{stop();$('sheet').classList.add('open')});
+$('bDone').addEventListener('click',()=>{$('sheet').classList.remove('open');apply()});
+
+/* settings */
+const src=$('src');src.value=text;
+src.addEventListener('input',()=>{text=src.value;try{localStorage.setItem('pcam.txt',text)}catch(e){}render()});
+for(const k of R)$(k).addEventListener('input',e=>set(k,+e.target.value));
+for(const k of C)$(k).addEventListener('change',e=>{set(k,e.target.checked);if(k==='back'||k==='hiq')startCam()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(playing)awake(true);if(!stream||stream.getVideoTracks().every(t=>t.readyState==='ended'))startCam()}});
+const ro=new ResizeObserver(()=>apply());ro.observe(stage);
+render();startCam();
+}
+</script>
+</body>
+</html>
