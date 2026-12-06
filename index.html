@@ -31,7 +31,7 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.5 -a
 #prev.full #mic{bottom:calc(150px + var(--sb));left:30%;right:30%}
 #stage.fullpv #txt{text-shadow:0 1px 3px #000,0 0 12px rgba(0,0,0,.9)}
 #prev video,#prev canvas{width:100%;height:100%;object-fit:cover;display:block}
-#prev.mir video,#prev.mir canvas{transform:scaleX(-1)}
+#prev.mir video{transform:scaleX(-1)}
 #vid{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
 #prev.fx #vid{display:block}
 #grid{position:absolute;inset:0;pointer-events:none;display:none}
@@ -148,6 +148,7 @@ input[type=range]{width:100%;accent-color:var(--mark);height:30px}
     <label><input type="checkbox" id="hiq">고화질(1080p)</label>
     <label><input type="checkbox" id="grd">구도 격자</label>
     <label><input type="checkbox" id="fx">피부 보정</label>
+    <label><input type="checkbox" id="mo">찍을 때 화면 그대로 저장</label>
   </div>
   <div class="sect">보정 (화면에 보이는 그대로 녹화돼요)</div>
   <div class="row"><label for="sm">피부 매끈</label><input id="sm" type="range" min="0" max="100" step="5"><output id="smO"></output></div>
@@ -210,14 +211,14 @@ function toItems(s){
 
 
 const SEED=JSON.parse(document.getElementById('seed').textContent);
-const D={w:62,mk:12,vis:3,fs:30,lh:1.4,sp:30,cd:true,pv:true,back:false,hiq:true,grd:true,fx:true,sm:45,br:35,sl:2,view:1};
+const D={w:62,mk:12,vis:3,fs:30,lh:1.4,sp:30,cd:true,pv:true,back:false,hiq:true,grd:true,fx:true,mo:true,sm:45,br:35,sl:2,view:1};
 const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 let S={...D,...(LS('pcam.set')||{})};
 let items=LS('pcam.items')||SEED, done=LS('pcam.done')||{}, edits=LS('pcam.edits')||{}, cur=LS('pcam.cur')||0;
 let conn=LS('pcam.conn')||'';
 if(cur>=items.length)cur=0;
 const stage=$('stage'),col=$('col'),txt=$('txt'),mark=$('mark'),hud=$('hud'),bar=$('bar'),info=$('info'),vid=$('vid'),prev=$('prev'),pmsg=$('pmsg');
-const R=['w','mk','vis','fs','lh','sp','sm','br','sl'],C=['cd','pv','back','hiq','grd','fx'];
+const R=['w','mk','vis','fs','lh','sp','sm','br','sl'],C=['cd','pv','back','hiq','grd','fx','mo'];
 const F={sm:v=>v,br:v=>v,sl:v=>v+'%',w:v=>v+'%',mk:v=>v+'%',vis:v=>v+'줄',fs:v=>v+'px',lh:v=>(+v).toFixed(2),sp:v=>v};
 let pos=0,playing=false,last=0,cdT=null,stream=null,rec=null,chunks=[],recStart=0,recT=null,wake=null,hideT=null,outBlob=null,outType='',outName='',uploaded=false;
 const save=()=>LS('pcam.set',S);
@@ -293,10 +294,10 @@ function set(k,v){S[k]=v;save();apply()}
 /* camera */
 /* beauty pipeline: camera -> WebGL (smooth skin, brighten, slim, 9:16 crop, NOT mirrored) -> canvas stream */
 const cv=$('cv');let gl=null,prog=null,tex=null,U={},cvStream=null,fxFail=false;
-const fxOn=()=>S.fx&&!fxFail;
+const fxOn=()=>!fxFail;const mirOut=()=>!S.back&&S.mo;
 const VS='attribute vec2 a;varying vec2 uv;void main(){uv=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
-const FS=`precision mediump float;uniform sampler2D t;uniform vec2 px;uniform vec4 cr;uniform float sm,br,rad;varying vec2 uv;
-vec3 T(vec2 p){return texture2D(t,cr.xy+clamp(p,0.,1.)*cr.zw).rgb;}
+const FS=`precision mediump float;uniform sampler2D t;uniform vec2 px;uniform vec4 cr;uniform float sm,br,rad,mx;varying vec2 uv;
+vec3 T(vec2 p){p=clamp(p,0.,1.);if(mx>.5)p.x=1.-p.x;return texture2D(t,cr.xy+p*cr.zw).rgb;}
 float lum(vec3 c){return dot(c,vec3(.299,.587,.114));}
 void main(){
   vec3 c=T(uv);float lc=lum(c);vec3 sum=c;float ws=1.;
@@ -325,7 +326,7 @@ function initGL(){
     const al=gl.getAttribLocation(prog,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
     tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
     for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
-    for(const n of ['t','px','cr','sm','br','rad'])U[n]=gl.getUniformLocation(prog,n);
+    for(const n of ['t','px','cr','sm','br','rad','mx'])U[n]=gl.getUniformLocation(prog,n);
     cvStream=cv.captureStream?cv.captureStream(30):null;
     if(!cvStream)throw 'nocapture';
     return true;
@@ -337,12 +338,12 @@ function fxLoop(){
   if(!initGL())return;
   const w=vid.videoWidth,h=vid.videoHeight,A=9/16;
   let cw=1,ch=1;if(w/h>A)cw=(h*A)/w;else ch=(w/A)/h;
-  ch=ch/(1+S.sl/100);
+  ch=ch/(1+(S.fx?S.sl:0)/100);
   const W=Math.min(S.hiq?1080:720,Math.round(cw*w))&~1,H=Math.round(W/A)&~1;
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;gl.viewport(0,0,W,H)}
   try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,vid)}catch(e){return}
   gl.uniform1i(U.t,0);gl.uniform2f(U.px,1/W,1/H);gl.uniform4f(U.cr,(1-cw)/2,(1-ch)/2,cw,ch);
-  gl.uniform1f(U.sm,S.sm/100);gl.uniform1f(U.br,S.br/100);gl.uniform1f(U.rad,2.2*W/1080);
+  gl.uniform1f(U.sm,S.fx?S.sm/100:0);gl.uniform1f(U.br,S.fx?S.br/100:0);gl.uniform1f(U.mx,mirOut()?1:0);gl.uniform1f(U.rad,2.2*W/1080);
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
 }
 requestAnimationFrame(fxLoop);
