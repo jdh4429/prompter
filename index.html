@@ -134,6 +134,25 @@ input[type=range]{width:100%;accent-color:var(--yel);height:30px}
 #busy div{display:flex;flex-direction:column;align-items:center;gap:14px}
 #busy div::before{content:"";width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#fff;animation:sp 0.8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
+#diag .steps{display:flex;flex-direction:column;gap:2px}
+#diag .st{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;align-items:start;padding:10px 2px;border-top:1px solid var(--line)}
+#diag .st:first-child{border-top:0}
+#diag .st .ic{width:24px;height:24px;border-radius:12px;display:grid;place-items:center;font-size:13px;font-weight:800;background:var(--card2);color:var(--mut)}
+#diag .st.run .ic{background:transparent;border:2px solid rgba(255,255,255,.2);border-top-color:#fff;animation:sp .8s linear infinite}
+#diag .st.ok .ic{background:var(--grn);color:#fff}#diag .st.ok .ic::before{content:"✓"}
+#diag .st.bad .ic{background:var(--red);color:#fff}#diag .st.bad .ic::before{content:"!"}
+#diag .st.warn .ic{background:#ff9500;color:#fff}#diag .st.warn .ic::before{content:"!"}
+#diag .st b{display:block;font-size:15px;font-weight:600}
+#diag .st small{display:block;color:var(--mut);font-size:12.5px;line-height:1.45;margin-top:2px;word-break:keep-all}
+#dVerdict{border-radius:18px;padding:16px;margin:12px 0;background:var(--card);display:none}
+#dVerdict.on{display:block}#dVerdict.ok{background:#0f2d18}#dVerdict.bad{background:#341513}
+#dVerdict h3{margin:0 0 6px;font-size:18px}#dVerdict p{margin:0;font-size:14px;color:#d8d8dd;line-height:1.5}
+#dSay{display:none;text-align:center;font-size:20px;font-weight:700;color:var(--yel);padding:14px 0}
+#dSay.on{display:block}
+#dVid{display:none;width:46%;max-width:200px;aspect-ratio:9/16;border-radius:14px;background:#111;margin:8px auto 0}
+#dVid.on{display:block}
+#dRep{width:100%;min-height:120px;font-size:12px;font-family:ui-monospace,Menlo,monospace;display:none}
+#dRep.on{display:block}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -167,6 +186,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:30px}
 
 <div id="sheet" class="sheet">
   <div class="shead"><h1>대본 · 설정</h1><button id="bDone">완료</button></div>
+  <div class="card"><h2>iPhone 점검</h2><p class="small">촬영 전에 한 번 돌려 보세요. 화질 · 부드러움 · 소리 · 테스트 녹화까지 약 20초 걸려요.</p><button class="ghost" id="bDiag" style="background:var(--yel);color:#000;font-weight:700">자가진단 시작</button></div>
   <div class="card"><h2>대본 목록 · 눌러서 고르기</h2><div class="list" id="list"></div></div>
   <div class="card"><h2>지금 대본 고치기</h2><textarea id="src" placeholder="대본을 붙여넣으세요"></textarea><button class="ghost" id="bRevert">원래 대본으로 되돌리기</button></div>
   <div class="card"><h2>시선 · 눈동자 덜 움직이게</h2>
@@ -217,6 +237,18 @@ input[type=range]{width:100%;accent-color:var(--yel);height:30px}
     <button class="go" id="bNext">다음 대본 ▶</button>
   </div>
   <a id="bDl" download="prompter.mp4" style="display:none">파일</a>
+</div>
+<div id="diag" class="sheet">
+  <div class="shead"><h1>자가진단</h1><button id="dClose">닫기</button></div>
+  <div id="dVerdict"><h3 id="dVH"></h3><p id="dVP"></p></div>
+  <div id="dSay">“아~” 하고 3초간 말해 보세요</div>
+  <div class="card"><div class="steps" id="dSteps"></div></div>
+  <video id="dVid" playsinline controls></video>
+  <div class="card" id="dActs" style="display:none">
+    <div class="btns"><button class="pri full" id="dCopy">결과 복사하기</button><button class="full" id="dAgain">다시 진단하기</button></div>
+    <p class="small" style="margin:10px 0 0">복사한 결과를 Claude 대화창에 붙여넣으면 iPhone에 맞게 조정해 드려요.</p>
+    <textarea id="dRep" readonly></textarea>
+  </div>
 </div>
 <div id="busy"><div>영상 정리 중…</div></div>
 
@@ -321,7 +353,7 @@ function showDock(){dock.classList.remove('hide');clearTimeout(hideT);if(playing
 function set(k,v){S[k]=v;save();apply()}
 
 /* ---------- beauty pipeline: camera -> WebGL -> canvas stream ---------- */
-let gl=null,prog=null,U={},cvStream=null,fxFail=false,qLv=0,curFps=0;
+let gl=null,prog=null,U={},cvStream=null,fxFail=false,qLv=0,curFps=0,sizeLock=false,drawTotal=0;
 const fxOn=()=>!fxFail;
 const VS='attribute vec2 a;varying vec2 uv;void main(){uv=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
 const FS=`precision mediump float;uniform sampler2D t;uniform vec2 px;uniform vec4 cr;uniform float sm,br,rad,mx,lite;varying vec2 uv;
@@ -370,7 +402,7 @@ function drawFrame(){
   let cw=1,ch=1;if(w/h>A)cw=(h*A)/w;else ch=(w/A)/h;
   ch=ch/(1+(S.fx?S.sl:0)/100);
   const W=Math.min((S.hiq&&qLv<2)?1080:720,Math.round(cw*w))&~1,H=Math.round(W/A)&~1;
-  if(recording()&&cv.width&&(cv.width!==W||cv.height!==H))return drawSame();
+  if((recording()||sizeLock)&&cv.width&&(cv.width!==W||cv.height!==H))return drawSame();
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;gl.viewport(0,0,W,H)}
   try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,vid)}catch(e){return false}
   gl.uniform1i(U.t,0);gl.uniform2f(U.px,1/W,1/H);gl.uniform4f(U.cr,(1-cw)/2,(1-ch)/2,cw,ch);
@@ -387,7 +419,7 @@ function loop(now){
   now=now||performance.now();
   if(vid.currentTime!==lastVT){lastVT=vid.currentTime;lastVTChange=now}
   else if(now-lastVTChange>700){lastVTChange=now;if(videoOK())vid.play().catch(()=>{});else if(!recording())startCam()}
-  if(now-lastDraw>=31){lastDraw=now;if(drawFrame()){fpsN++;if(stats)stats.frame(now)}}
+  if(now-lastDraw>=31){lastDraw=now;if(drawFrame()){fpsN++;drawTotal++;if(stats)stats.frame(now)}}
   if(now-fpsT0>=2000){curFps=fpsN*1000/(now-fpsT0);fpsN=0;fpsT0=now;adapt()}
 }
 let fpsN=0,fpsT0=performance.now(),lowWins=0;
@@ -605,6 +637,114 @@ $('conn').addEventListener('input',e=>{const v=e.target.value.trim();conn=/^http
 for(const k of R)$(k).addEventListener('input',e=>set(k,+e.target.value));
 for(const k of C)$(k).addEventListener('change',e=>{set(k,e.target.checked);if(k==='back'||k==='hiq')startCam()});
 
+/* ---------- self diagnosis ---------- */
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let diagRunning=false,diagReport='',diagUrl='';
+function dStep(id,title){const el=document.createElement('div');el.className='st run';el.id='ds_'+id;
+  const ic=document.createElement('div');ic.className='ic';const tx=document.createElement('div');const b=document.createElement('b');b.textContent=title;const sm=document.createElement('small');sm.textContent='확인 중…';tx.append(b,sm);el.append(ic,tx);$('dSteps').appendChild(el);return el}
+function dDone(el,state,msg){el.className='st '+state;el.querySelector('small').textContent=msg}
+async function runDiag(){
+  if(diagRunning||recording())return;diagRunning=true;
+  stop();$('dSteps').textContent='';$('dVerdict').className='';$('dActs').style.display='none';$('dRep').classList.remove('on');
+  $('dVid').classList.remove('on');$('dVid').removeAttribute('src');$('dSay').classList.remove('on');
+  const R={},issues=[],warns=[];
+  const ua=navigator.userAgent,ios=(ua.match(/OS (\d+)_(\d+)/)||[]).slice(1).join('.');
+  R.device=(ios?'iOS '+ios:navigator.platform)+' · '+screen.width+'×'+screen.height+'@'+devicePixelRatio+'x'+(navigator.standalone?' · 홈화면 앱':' · 브라우저');
+  /* 1 device */
+  let el=dStep('dev','기기 · 브라우저');await sleep(150);
+  const isSafari=/Safari/.test(ua)&&!/CriOS|FxiOS|EdgiOS|Chrome/.test(ua);
+  if(/iPhone|iPad/.test(ua)&&!isSafari&&!navigator.standalone){issues.push('Safari가 아닌 앱에서 열려 있어요 → Safari로 열어 주세요');dDone(el,'bad',R.device+' · Safari가 아님')}
+  else dDone(el,'ok',R.device);
+  /* 2 camera */
+  el=dStep('cam','카메라');
+  if(!stream||!videoOK())await startCam();
+  await sleep(600);
+  const vt=stream&&stream.getVideoTracks()[0];
+  if(!vt){issues.push('카메라를 켤 수 없어요 → 설정 → 앱 → Safari → 카메라 허용');dDone(el,'bad','카메라를 켜지 못했어요')}
+  else{const g=vt.getSettings?vt.getSettings():{};R.cam=(vid.videoWidth+'×'+vid.videoHeight)+' · '+Math.round(g.frameRate||0)+'fps · '+(g.facingMode||(S.back?'environment':'user'));
+    const big=Math.max(vid.videoWidth,vid.videoHeight);
+    if(big<1280){warns.push('카메라 화질이 낮아요('+vid.videoWidth+'×'+vid.videoHeight+')');dDone(el,'warn',R.cam+' · 화질이 낮아요')}
+    else dDone(el,'ok',R.cam)}
+  /* 3 mic */
+  el=dStep('mic','마이크 · 소리');$('dSay').classList.add('on');resumeAudio();
+  let peak=0;const t0=performance.now();
+  while(performance.now()-t0<3000){if(anal){anal.getByteTimeDomainData(abuf);for(let k=0;k<abuf.length;k+=2){const d=Math.abs(abuf[k]-128);if(d>peak)peak=d}}await sleep(40)}
+  $('dSay').classList.remove('on');
+  const at=stream&&stream.getAudioTracks()[0];R.mic=at?('peak '+Math.round(peak/1.28)+'%'+(at.getSettings&&at.getSettings().sampleRate?(' · '+at.getSettings().sampleRate+'Hz'):'')):'없음';
+  if(!at){issues.push('마이크가 꺼져 있어요 → 설정 → 앱 → Safari → 마이크 허용');dDone(el,'bad','마이크를 쓸 수 없어요')}
+  else if(peak<4){warns.push('소리가 거의 안 잡혔어요 — 말을 했는데도 그렇다면 마이크를 가리고 있지 않은지 확인');dDone(el,'warn','소리가 거의 안 잡혔어요 ('+R.mic+')')}
+  else dDone(el,'ok','소리 잘 들어와요 ('+R.mic+')');
+  /* 4 gpu / smoothness at full quality */
+  el=dStep('gpu','보정 화면 부드러움');
+  let gpu='';try{const g2=gl||cv.getContext('webgl');const ext=g2&&g2.getExtension('WEBGL_debug_renderer_info');gpu=ext?g2.getParameter(ext.UNMASKED_RENDERER_WEBGL):''}catch(e){}
+  const qBefore=qLv;qLv=0;lowWins=0;await sleep(800);
+  let n0=fpsN,tA=performance.now();const samples=[];
+  for(let i=0;i<4;i++){await sleep(750);samples.push(curFps)}
+  const fps1=Math.round(samples.reduce((a,b)=>a+b,0)/samples.length);
+  R.fps=fps1+'fps @'+cv.width+'×'+cv.height+(gpu?' · '+gpu:'')+(fxFail?' · 보정 꺼짐(WebGL 실패)':'');
+  if(fxFail){warns.push('이 기기에서 보정 화면을 만들 수 없어 원본으로 녹화돼요');dDone(el,'warn','보정 없이 원본으로 녹화돼요')}
+  else if(fps1>=26){dDone(el,'ok','최고 화질에서 '+fps1+'fps — 부드러워요')}
+  else if(fps1>=20){qLv=Math.max(qBefore,1);warns.push('최고 화질에서 '+fps1+'fps라 보정을 가볍게 바꿨어요');dDone(el,'warn',fps1+'fps — 보정을 가볍게 바꿔서 부드럽게 맞췄어요')}
+  else{qLv=2;issues.push('보정 화면이 '+fps1+'fps로 느려요 → 720p로 낮췄어요. 그래도 끊기면 피부 보정을 꺼 주세요');dDone(el,'bad',fps1+'fps — 720p로 낮췄어요')}
+  R.q=['최고','가벼운 보정','720p'][qLv];
+  /* 5 recorder */
+  el=dStep('rec','녹화 기능');
+  const type=pickType();R.type=type||'(기본)';
+  if(!window.MediaRecorder){issues.push('이 iOS에서는 녹화가 안 돼요 → iOS를 최신으로 업데이트');dDone(el,'bad','녹화 기능 없음')}
+  else if(!cvStream&&!fxFail){warns.push('보정 화면을 녹화할 수 없어 원본으로 녹화돼요');dDone(el,'warn','원본 녹화만 가능')}
+  else dDone(el,'ok','지원됨 · '+(type||'기본 형식')+(('wakeLock' in navigator)?' · 화면 꺼짐 방지 ✓':' · 화면 꺼짐 방지 ✗'));
+  if(!('wakeLock' in navigator))warns.push('화면 꺼짐 방지가 안 돼요 → 설정 → 디스플레이 → 자동 잠금 ‘안 함’으로');
+  /* 6 test recording */
+  el=dStep('test','5초 테스트 녹화');
+  let tr=null;
+  if(window.MediaRecorder&&stream){
+    try{
+      await sleep(600);sizeLock=true;
+      const useFx=fxOn()&&cvStream&&cv.width>0;
+      const rs=useFx?new MediaStream([...cvStream.getVideoTracks(),...stream.getAudioTracks()]):stream;
+      const ch=[];const r=new MediaRecorder(rs,type?{mimeType:type,videoBitsPerSecond:S.hiq?8e6:4e6}:{});
+      r.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};
+      const doneP=new Promise(res=>{r.onstop=res;setTimeout(res,9000)});
+      const f0=drawTotal;r.start();const ts=performance.now();
+      for(let i=5;i>0;i--){el.querySelector('small').textContent='녹화 중… '+i;await sleep(1000)}
+      const recFps=(drawTotal-f0)/((performance.now()-ts)/1000);
+      r.stop();await doneP;sizeLock=false;
+      const blob=new Blob(ch,{type:(r.mimeType||type||'video/mp4').split(';')[0]});
+      if(diagUrl)URL.revokeObjectURL(diagUrl);diagUrl=URL.createObjectURL(blob);
+      const v=$('dVid');v.src=diagUrl;v.classList.add('on');
+      await new Promise(res=>{v.onloadedmetadata=res;v.onerror=res;setTimeout(res,4000)});
+      const aud=v.audioTracks?v.audioTracks.length:null;
+      tr={size:blob.size,w:v.videoWidth,h:v.videoHeight,dur:isFinite(v.duration)?v.duration:null,aud,recFps:Math.round(recFps)};
+      R.test=tr.w+'×'+tr.h+' · '+(tr.dur?tr.dur.toFixed(1)+'s':'?s')+' · '+(blob.size/1048576).toFixed(1)+'MB'+(aud===null?'':(aud>0?' · 소리 ✓':' · 소리 없음'))+' · 녹화중 '+tr.recFps+'fps';
+      const probs=[];
+      if(!blob.size)probs.push('파일이 비어 있음');
+      if(tr.w&&Math.max(tr.w,tr.h)<1280)probs.push('화질 낮음');
+      if(aud===0)probs.push('소리 트랙 없음');
+      if(tr.recFps<20)probs.push('녹화 중 끊김');
+      if(probs.length){issues.push('테스트 녹화 문제: '+probs.join(', '));dDone(el,'bad',R.test)}
+      else dDone(el,'ok',R.test+' — 아래에서 재생해 보세요');
+    }catch(e){sizeLock=false;issues.push('테스트 녹화 실패: '+e.message);dDone(el,'bad','실패 — '+e.message)}
+  }else dDone(el,'bad','녹화할 수 없어요');
+  /* verdict */
+  const V=$('dVerdict');V.className='on '+(issues.length?'bad':'ok');
+  $('dVH').textContent=issues.length?'확인이 필요해요':(warns.length?'촬영 가능해요 (참고 사항 있음)':'촬영 준비 완료 ✓');
+  $('dVP').textContent=issues.length?issues.join(' / '):(warns.length?warns.join(' / '):'카메라 · 소리 · 보정 · 녹화 모두 정상이에요. 바로 찍으셔도 돼요.');
+  diagReport=['[프롬프터 자가진단] '+new Date().toLocaleString('ko-KR'),
+    '기기: '+R.device,'카메라: '+(R.cam||'-'),'마이크: '+(R.mic||'-'),'보정: '+(R.fps||'-')+' → '+R.q,'녹화형식: '+R.type,'테스트: '+(R.test||'-'),
+    '설정: 보정'+(S.fx?'켬':'끔')+' 매끈'+S.sm+' 밝기'+S.br+' 갸름'+S.sl+'% 1080p'+(S.hiq?'켬':'끔')+' 미러저장'+(S.mo?'켬':'끔'),
+    '문제: '+(issues.join(' / ')||'없음'),'참고: '+(warns.join(' / ')||'없음'),'UA: '+ua].join('\n');
+  $('dRep').value=diagReport;$('dActs').style.display='';$('diag').scrollTop=0;
+  diagRunning=false;
+}
+$('bDiag').addEventListener('click',()=>{$('sheet').classList.remove('open');$('diag').classList.add('open');runDiag()});
+$('dAgain').addEventListener('click',runDiag);
+$('dClose').addEventListener('click',()=>{if(diagRunning)return;$('diag').classList.remove('open');$('dVid').pause();render()});
+$('dCopy').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(diagReport);$('dCopy').textContent='✓ 복사됐어요 — 대화창에 붙여넣기';}
+  catch(e){const t=$('dRep');t.classList.add('on');t.focus();t.select();try{document.execCommand('copy');$('dCopy').textContent='✓ 복사됐어요'}catch(x){$('dCopy').textContent='아래 글을 길게 눌러 복사해 주세요'}}
+  setTimeout(()=>$('dCopy').textContent='결과 복사하기',4000);
+});
+
 /* ---------- lifecycle ---------- */
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='hidden'){
@@ -616,7 +756,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 const ro=new ResizeObserver(()=>apply());ro.observe(stage);
 render();startCam();
-window.__pcam={fps:()=>curFps,q:()=>qLv,get rec(){return rec},get stats(){return stats&&stats.get()},get outBlob(){return outBlob},fxFail:()=>fxFail,items:()=>items.length,cur:()=>cur};
+window.__pcam={diag:()=>diagReport,fps:()=>curFps,q:()=>qLv,get rec(){return rec},get stats(){return stats&&stats.get()},get outBlob(){return outBlob},fxFail:()=>fxFail,items:()=>items.length,cur:()=>cur};
 }
 </script>
 </body>
