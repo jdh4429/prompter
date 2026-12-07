@@ -30,15 +30,16 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.5 -a
 #col,#mark{z-index:2}
 #prev.full #mic{bottom:calc(150px + var(--sb));left:30%;right:30%}
 #stage.fullpv #txt{text-shadow:0 1px 3px #000,0 0 12px rgba(0,0,0,.9)}
-#prev video,#prev canvas{width:100%;height:100%;object-fit:cover;display:block}
+#prev video,#prev canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#cv{z-index:1}
+#prev.mini{width:64px}
+#prev.mini #grid,#prev.mini #mic{display:none}
 #prev.mir video{transform:scaleX(-1)}
-#vid{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
-#prev.fx #vid{display:block}
-#grid{position:absolute;inset:0;pointer-events:none;display:none}
+#grid{position:absolute;inset:0;pointer-events:none;display:none;z-index:2}
 #grid.on{display:block}
 #grid svg{width:100%;height:100%}
 #bView{position:absolute;right:10px;top:calc(var(--st) + 30px);z-index:4;min-width:44px;min-height:44px;padding:0;border-radius:50%;background:rgba(38,38,43,.85);font-size:18px}
-#prev .msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:12px;color:var(--mut);padding:8px}
+#prev .msg{z-index:3;position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:12px;color:var(--mut);padding:8px}
 #rec{position:absolute;left:14px;top:calc(var(--st) + 10px);font-size:14px;font-weight:700;color:var(--tally);display:none;font-variant-numeric:tabular-nums}
 #rec.on{display:block}
 #rec::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--tally);margin-right:6px;animation:bl 1s infinite}
@@ -75,7 +76,7 @@ input[type=text]{width:100%;min-height:46px;background:#0d0d0f;color:var(--ink);
 #prog.on{display:block}
 #prog i{display:block;height:100%;width:0;background:#4cd964;transition:width .2s}
 #ostat{font-size:14px;color:var(--ink);text-align:center;min-height:1.4em}
-#mic{position:absolute;left:8px;right:8px;bottom:8px;height:6px;border-radius:3px;background:rgba(0,0,0,.55);overflow:hidden}
+#mic{z-index:2;position:absolute;left:8px;right:8px;bottom:8px;height:6px;border-radius:3px;background:rgba(0,0,0,.55);overflow:hidden}
 #mic i{display:block;height:100%;width:0;background:#4cd964;transition:width .08s}
 #micw{position:absolute;left:12px;right:12px;top:calc(var(--st) + 36px);text-align:center;font-size:13px;color:#fff;background:rgba(255,59,48,.85);border-radius:10px;padding:8px;display:none}
 #micw.on{display:block}
@@ -264,10 +265,10 @@ function apply(){
   const a=y-lineH*0.5,b=y+lineH*(S.vis-0.5);
   const m='linear-gradient(to bottom,transparent '+(a-lineH*0.9)+'px,rgba(0,0,0,.35) '+(a-lineH*0.3)+'px,#000 '+a+'px,#000 '+b+'px,transparent '+(b+lineH*0.8)+'px)';
   col.style.webkitMaskImage=m;col.style.maskImage=m;
-  prev.style.display=S.pv?'block':'none';prev.classList.toggle('mir',!S.back);
+  prev.style.display='block';prev.classList.toggle('mini',!S.pv);prev.classList.toggle('mir',!S.back);
   $('grid').classList.toggle('on',S.grd);
   prev.classList.toggle('big',S.view===1);prev.classList.toggle('full',S.view===2);stage.classList.toggle('fullpv',S.view===2&&S.pv);
-  $('cv').style.display=fxOn()?'block':'none';vid.style.cssText=fxOn()?'':'position:static;width:100%;height:100%;opacity:1';
+  $('cv').style.display=fxOn()?'block':'none';
   draw();
 }
 const maxPos=()=>Math.max(0,txt.scrollHeight-stage.clientHeight*0.8);
@@ -332,8 +333,15 @@ function initGL(){
     return true;
   }catch(e){fxFail=true;gl=null;apply();return false}
 }
+let lastT=-1,lastTChange=0;
+vid.addEventListener('pause',()=>{if(stream&&videoOK())vid.play().catch(()=>{})});
+vid.addEventListener('suspend',()=>{if(stream&&videoOK())vid.play().catch(()=>{})});
 function fxLoop(){
   requestAnimationFrame(fxLoop);
+  if(stream){const now=performance.now();
+    if(vid.currentTime!==lastT){lastT=vid.currentTime;lastTChange=now}
+    else if(now-lastTChange>600){lastTChange=now;if(videoOK())vid.play().catch(()=>{});else if(!(rec&&rec.state==='recording'))startCam()}
+  }
   if(!fxOn()||!stream||vid.readyState<2||!vid.videoWidth)return;
   if(!initGL())return;
   const w=vid.videoWidth,h=vid.videoHeight,A=9/16;
