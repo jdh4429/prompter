@@ -48,7 +48,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #mic{position:absolute;left:10px;right:10px;bottom:10px;height:5px;border-radius:3px;background:rgba(0,0,0,.55);overflow:hidden;z-index:2}
 #mic i{display:block;height:100%;width:0;background:var(--grn);transition:width .08s}
 #prev.full #mic{left:32%;right:32%;bottom:calc(178px + var(--sb))}
-#pmsg{position:absolute;inset:0;z-index:3;display:grid;place-items:center;text-align:center;font-size:12px;color:var(--mut);padding:10px;background:#0c0c0e}
+#pmsg{white-space:pre-line;cursor:pointer;position:absolute;inset:0;z-index:3;display:grid;place-items:center;text-align:center;font-size:12px;color:var(--mut);padding:10px;background:#0c0c0e}
 #pmsg[hidden]{display:none}
 
 /* top chips */
@@ -161,9 +161,8 @@ input[type=range]{width:100%;accent-color:var(--yel);height:30px}
   <div id="col"><div id="txt"></div></div>
   <div id="mark"></div>
   <div id="prev" class="mir">
-    <video id="vid" playsinline muted autoplay></video><canvas id="cv"></canvas>
+    <video id="vid" playsinline muted autoplay></video>
     <div id="grid" class="on"><svg viewBox="0 0 90 160" preserveAspectRatio="none"><g stroke="rgba(255,255,255,.4)" stroke-width=".3" fill="none"><line x1="30" y1="0" x2="30" y2="160"/><line x1="60" y1="0" x2="60" y2="160"/><line x1="0" y1="53.3" x2="90" y2="53.3"/><line x1="0" y1="106.7" x2="90" y2="106.7"/></g><g stroke="rgba(255,214,10,.85)" stroke-width=".4" fill="none"><line x1="45" y1="0" x2="45" y2="160" stroke-dasharray="2 2"/><ellipse cx="45" cy="52" rx="17" ry="23"/></g></svg></div>
-    <div id="mic"><i></i></div>
     <div id="pmsg">카메라 준비 중…</div>
   </div>
   <div id="recChip" class="chip">00:00</div>
@@ -186,7 +185,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:30px}
 
 <div id="sheet" class="sheet">
   <div class="shead"><h1>대본 · 설정</h1><button id="bDone">완료</button></div>
-  <div class="card"><h2>iPhone 점검</h2><p class="small">촬영 전에 한 번 돌려 보세요. 화질 · 부드러움 · 소리 · 테스트 녹화까지 약 20초 걸려요.</p><button class="ghost" id="bDiag" style="background:var(--yel);color:#000;font-weight:700">자가진단 시작</button></div>
+  <div class="card"><h2>iPhone 점검</h2><p class="small">촬영 전에 한 번 돌려 보세요. 카메라 · 마이크 · 5초 테스트 녹화까지 약 10초 걸려요.</p><button class="ghost" id="bDiag" style="background:var(--yel);color:#000;font-weight:700">자가진단 시작</button></div>
   <div class="card"><h2>대본 목록 · 눌러서 고르기</h2><div class="list" id="list"></div></div>
   <div class="card"><h2>지금 대본 고치기</h2><textarea id="src" placeholder="대본을 붙여넣으세요"></textarea><button class="ghost" id="bRevert">원래 대본으로 되돌리기</button></div>
   <div class="card"><h2>시선 · 눈동자 덜 움직이게</h2>
@@ -199,14 +198,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:30px}
     <div class="row"><label for="lh">줄 간격</label><input id="lh" type="range" min="1.1" max="2" step="0.05"><output id="lhO"></output></div>
     <div class="row"><label for="sp">속도</label><input id="sp" type="range" min="5" max="200" step="5"><output id="spO"></output></div>
   </div>
-  <div class="card"><h2>보정</h2>
-    <label class="sw"><span>피부 보정 (실험)<small>켜면 iPhone에서 녹화가 중간에 멈출 수 있어요. 끄면 카메라 원본을 그대로 녹화해서 가장 안정적이에요.</small></span><input type="checkbox" id="fx"></label>
-    <div class="row"><label for="sm">피부 매끈</label><input id="sm" type="range" min="0" max="100" step="5"><output id="smO"></output></div>
-    <div class="row"><label for="br">뽀샤시 밝기</label><input id="br" type="range" min="0" max="100" step="5"><output id="brO"></output></div>
-    <div class="row"><label for="sl">갸름하게</label><input id="sl" type="range" min="0" max="6" step="1"><output id="slO"></output></div>
-  </div>
   <div class="card"><h2>촬영</h2>
-    <label class="sw"><span>보정 켰을 때 거울 방향으로 저장<small>보정을 끈 안정 모드에서는 화면과 결과 모두 남이 보는 방향으로 똑같이 나와요</small></span><input type="checkbox" id="mo"></label>
     <label class="sw"><span>고화질 1080p</span><input type="checkbox" id="hiq"></label>
     <label class="sw"><span>3초 카운트다운</span><input type="checkbox" id="cd"></label>
     <label class="sw"><span>구도 격자</span><input type="checkbox" id="grd"></label>
@@ -241,7 +233,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:30px}
 <div id="diag" class="sheet">
   <div class="shead"><h1>자가진단</h1><button id="dClose">닫기</button></div>
   <div id="dVerdict"><h3 id="dVH"></h3><p id="dVP"></p></div>
-  <div id="dSay">“아~” 하고 3초간 말해 보세요</div>
+  
   <div class="card"><div class="steps" id="dSteps"></div></div>
   <video id="dVid" playsinline controls></video>
   <div class="card" id="dActs" style="display:none">
@@ -256,6 +248,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:30px}
 <script>
 {
 const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 /* ---------- TSV import ---------- */
 function parseTSV(s){
   const rows=[];let row=[],cell='',q=false,i=0;s=s.replace(/\r\n?/g,'\n');
@@ -271,24 +264,29 @@ function parseTSV(s){
 function toItems(s){return parseTSV(s).filter(r=>/^\s*\d+\s*$/.test(r[0]||'')&&(r[2]||'').trim()).map(r=>({no:r[0].trim(),title:(r[1]||'').replace(/\s*\n\s*/g,' ').trim(),body:(r[2]||'').trim(),ref:(r[3]||'').trim()}))}
 
 /* ---------- state ---------- */
+const VER='v11';
 const SEED=JSON.parse($('seed').textContent);
-const D={w:62,mk:12,vis:3,fs:30,lh:1.4,sp:30,cd:true,pv:true,back:false,hiq:true,grd:true,fx:false,mo:true,sm:45,br:35,sl:2,view:1};
+const D={w:62,mk:12,vis:3,fs:30,lh:1.4,sp:30,cd:true,pv:true,back:false,hiq:true,grd:true,view:1};
 const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 let S={...D,...(LS('pcam.set')||{})};
-if((LS('pcam.ver')||0)<10){S.fx=false;LS('pcam.set',S);LS('pcam.ver',10)}
 let items=LS('pcam.items')||SEED,done=LS('pcam.done')||{},edits=LS('pcam.edits')||{},cur=LS('pcam.cur')||0,conn=LS('pcam.conn')||'';
 if(!Array.isArray(items)||!items.length)items=SEED;if(cur>=items.length)cur=0;
-const R=['w','mk','vis','fs','lh','sp','sm','br','sl'],C=['cd','pv','back','hiq','grd','fx','mo'];
-const F={w:v=>v+'%',mk:v=>v+'%',vis:v=>v+'줄',fs:v=>v+'px',lh:v=>(+v).toFixed(2),sp:v=>v,sm:v=>v,br:v=>v,sl:v=>v+'%'};
-const stage=$('stage'),col=$('col'),txt=$('txt'),mark=$('mark'),dock=$('dock'),vid=$('vid'),prev=$('prev'),pmsg=$('pmsg'),cv=$('cv');
-let pos=0,playing=false,last=0,cdT=null,stream=null,rec=null,chunks=[],recStart=0,recT=null,wake=null,hideT=null;
-let outBlob=null,outType='',outName='',outUrl='',saved=false,stats=null,toastT=null;
+const R=['w','mk','vis','fs','lh','sp'],C=['cd','pv','back','hiq','grd'];
+const F={w:v=>v+'%',mk:v=>v+'%',vis:v=>v+'줄',fs:v=>v+'px',lh:v=>(+v).toFixed(2),sp:v=>v};
+const stage=$('stage'),col=$('col'),txt=$('txt'),mark=$('mark'),dock=$('dock'),vid=$('vid'),prev=$('prev'),pmsg=$('pmsg');
+let pos=0,playing=false,last=0,cdT=null,rec=null,chunks=[],recStart=0,recT=null,wake=null,hideT=null;
+let outBlob=null,outType='',outName='',outUrl='',saved=false,stats=null,toastT=null,starting=false;
 const save=()=>LS('pcam.set',S);
 const item=()=>items[cur]||{no:'',title:'',body:''};
 const bodyOf=it=>edits[it.no]!==undefined?edits[it.no]:it.body;
 const recording=()=>!!(rec&&rec.state==='recording');
 const fmtT=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
 function toast(m,ok,ms){const t=$('toast');t.textContent=m;t.className='on'+(ok?' ok':'');clearTimeout(toastT);toastT=setTimeout(()=>t.className='',ms||3500)}
+/* event log (shown in 자가진단 결과) */
+const LOG=[],T0=performance.now();
+function lg(m){LOG.push(((performance.now()-T0)/1000).toFixed(1)+'s '+m);if(LOG.length>60)LOG.shift()}
+window.addEventListener('error',e=>lg('JS error: '+e.message));
+window.addEventListener('unhandledrejection',e=>lg('promise: '+(e.reason&&e.reason.message||e.reason)));
 
 /* ---------- script render ---------- */
 function render(){
@@ -325,12 +323,10 @@ function apply(){
   const a=y-lineH*.5,b=y+lineH*(S.vis-.5);
   const m='linear-gradient(to bottom,transparent '+(a-lineH*.9)+'px,rgba(0,0,0,.35) '+(a-lineH*.3)+'px,#000 '+a+'px,#000 '+b+'px,transparent '+(b+lineH*.8)+'px)';
   col.style.webkitMaskImage=m;col.style.maskImage=m;
-  prev.classList.toggle('mir',false);$('grid').classList.toggle('on',S.grd);
+  $('grid').classList.toggle('on',S.grd);
   prev.classList.toggle('mini',!S.pv);prev.classList.toggle('big',S.pv&&S.view===1);prev.classList.toggle('full',S.pv&&S.view===2);
   stage.classList.toggle('fullpv',S.pv&&S.view===2);
-  cv.style.display=fxOn()?'block':'none';
   $('spd').textContent=S.sp;
-  ['sm','br','sl'].forEach(k=>{$(k).disabled=!S.fx;$(k).parentElement.style.opacity=S.fx?1:.4});
   draw();
 }
 const maxPos=()=>Math.max(0,txt.scrollHeight-stage.clientHeight*.85);
@@ -353,270 +349,112 @@ async function awake(on){try{if(on&&!wake&&navigator.wakeLock){wake=await naviga
 function showDock(){dock.classList.remove('hide');clearTimeout(hideT);if(playing||recording())hideT=setTimeout(()=>dock.classList.add('hide'),2500)}
 function set(k,v){S[k]=v;save();apply()}
 
-/* ---------- beauty pipeline: camera -> WebGL -> canvas stream ---------- */
-let gl=null,prog=null,U={},cvStream=null,fxFail=false,qLv=0,curFps=0,sizeLock=false,drawTotal=0;
-const fxOn=()=>S.fx&&!fxFail;
-const VS='attribute vec2 a;varying vec2 uv;void main(){uv=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
-const FS=`precision mediump float;uniform sampler2D t;uniform vec2 px;uniform vec4 cr;uniform float sm,br,rad,mx,lite;varying vec2 uv;
-vec3 T(vec2 p){p=clamp(p,0.,1.);if(mx>.5)p.x=1.-p.x;return texture2D(t,cr.xy+p*cr.zw).rgb;}
-float lum(vec3 c){return dot(c,vec3(.299,.587,.114));}
-void main(){
-  vec3 c=T(uv);
-  if(sm<.001&&br<.001){gl_FragColor=vec4(c,1.);return;}
-  float lc=lum(c);vec3 sum=c;float ws=1.;
-  for(int i=0;i<8;i++){float a=float(i)*.7854+.39;vec2 d=vec2(cos(a),sin(a))*px*rad;
-    vec3 s1=T(uv+d);float w1=exp(-pow((lum(s1)-lc)*9.,2.));sum+=s1*w1;ws+=w1;
-    if(lite<.5){vec3 s2=T(uv+d*2.2);float w2=.7*exp(-pow((lum(s2)-lc)*9.,2.));sum+=s2*w2;ws+=w2;}}
-  vec3 b=sum/ws;
-  float cb=-.169*c.r-.331*c.g+.5*c.b,crr=.5*c.r-.419*c.g-.081*c.b;
-  float skin=smoothstep(.01,.05,crr)*(1.-smoothstep(.2,.26,crr))*smoothstep(-.2,-.13,cb)*(1.-smoothstep(.03,.08,cb));
-  vec3 o=mix(c,b,sm*(.3+.7*skin));
-  o=pow(max(o,0.),vec3(1.-.2*br));o+=vec3(.028,.018,.024)*br;
-  float L=lum(o);o=mix(vec3(L),o,1.-.07*br);o=mix(o,1.-(1.-o)*(1.-b*.35),.18*br);
-  gl_FragColor=vec4(clamp(o,0.,1.),1.);}`;
-function initGL(){
-  if(gl)return true;if(fxFail)return false;
-  try{
-    gl=cv.getContext('webgl',{preserveDrawingBuffer:true,premultipliedAlpha:false,antialias:false,powerPreference:'high-performance'});
-    if(!gl)throw 'nogl';
-    const sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);return o};
-    prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);
-    if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw 'link';
-    gl.useProgram(prog);
-    const bf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
-    const al=gl.getAttribLocation(prog,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
-    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
-    for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
-    for(const n of ['t','px','cr','sm','br','rad','mx','lite'])U[n]=gl.getUniformLocation(prog,n);
-    cvStream=cv.captureStream?cv.captureStream(30):null;if(!cvStream)throw 'nocapture';
-    cv.addEventListener('webglcontextlost',e=>{e.preventDefault();gl=null;fxFail=true;apply()});
-    return true;
-  }catch(e){fxFail=true;gl=null;apply();return false}
-}
-function drawSame(){const w=vid.videoWidth,h=vid.videoHeight,A=cv.width/cv.height;let cw=1,ch=1;if(w/h>A)cw=(h*A)/w;else ch=(w/A)/h;ch=ch/(1+(S.fx?S.sl:0)/100);
-  try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,vid)}catch(e){return false}
-  gl.uniform4f(U.cr,(1-cw)/2,(1-ch)/2,cw,ch);gl.uniform1f(U.lite,qLv>=1?1:0);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);return true}
-function drawFrame(){
-  if(!fxOn()||!stream||vid.readyState<2||!vid.videoWidth)return false;
-  if(!initGL())return false;
-  const w=vid.videoWidth,h=vid.videoHeight,A=9/16;
-  let cw=1,ch=1;if(w/h>A)cw=(h*A)/w;else ch=(w/A)/h;
-  ch=ch/(1+(S.fx?S.sl:0)/100);
-  const W=Math.min((S.hiq&&qLv<2)?1080:720,Math.round(cw*w))&~1,H=Math.round(W/A)&~1;
-  if((recording()||sizeLock)&&cv.width&&(cv.width!==W||cv.height!==H))return drawSame();
-  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;gl.viewport(0,0,W,H)}
-  try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,vid)}catch(e){return false}
-  gl.uniform1i(U.t,0);gl.uniform2f(U.px,1/W,1/H);gl.uniform4f(U.cr,(1-cw)/2,(1-ch)/2,cw,ch);
-  gl.uniform1f(U.sm,S.fx?S.sm/100:0);gl.uniform1f(U.br,S.fx?S.br/100:0);gl.uniform1f(U.rad,2.2*W/1080);
-  gl.uniform1f(U.mx,(!S.back&&S.mo)?1:0);gl.uniform1f(U.lite,qLv>=1?1:0);
-  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
-  return true;
-}
-/* ---------- event log ---------- */
-const LOG=[];const T0=performance.now();
-function lg(m){LOG.push(((performance.now()-T0)/1000).toFixed(1)+'s '+m);if(LOG.length>80)LOG.shift()}
-document.addEventListener('visibilitychange',()=>lg('page '+document.visibilityState));
-/* ---------- liveness: is the camera picture REALLY changing? is the mic REALLY delivering? ---------- */
-const fp=document.createElement('canvas');fp.width=fp.height=24;
-const fpx=fp.getContext('2d',{willReadFrequently:true});
-let fpPrev=null,fpAt=0,vidAliveAt=0,micAliveAt=0,camStartAt=0,fbuf=null;
-function fpCheck(now){
-  if(!stream||vid.readyState<2||!vid.videoWidth)return;
-  try{fpx.drawImage(vid,0,0,24,24);const d=fpx.getImageData(0,0,24,24).data;
-    let diff=0;if(fpPrev){for(let i=0;i<d.length;i+=4)diff+=Math.abs(d[i]-fpPrev[i])+Math.abs(d[i+1]-fpPrev[i+1])+Math.abs(d[i+2]-fpPrev[i+2])}
-    if(!fpPrev||diff>0)vidAliveAt=now;fpPrev=new Uint8ClampedArray(d);
-  }catch(e){vidAliveAt=now}
-}
-const hasMic=()=>!!(stream&&stream.getAudioTracks().length);
-const micMeasurable=()=>!!(anal&&actx&&actx.state==='running');
-const vidDead=now=>stream&&camStartAt&&now-camStartAt>2000&&now-vidAliveAt>1500;
-const micDead=now=>hasMic()&&micMeasurable()&&camStartAt&&now-camStartAt>2000&&now-micAliveAt>2000;
-/* frame clock: steady ~30fps draw (covered videos may not report new frames, so never depend on that) */
-let lastVT=-1,lastVTChange=0,lastDraw=0;
-function loop(now){
-  requestAnimationFrame(loop);
-  if(!stream)return;
-  now=now||performance.now();
-  if(vid.currentTime!==lastVT){lastVT=vid.currentTime;lastVTChange=now;if(!fxOn()){fpsN++;drawTotal++;if(stats)stats.frame(now)}}
-  else if(now-lastVTChange>700){lastVTChange=now;if(videoOK())vid.play().catch(()=>{});else if(!recording())startCam()}
-  if(now-fpAt>=400){fpAt=now;fpCheck(now);if(vidDead(now)&&!recording()&&!camBusy&&now-vidAliveAt<1900){lg('picture frozen → play()');vid.play().catch(()=>{})}}
-  if(fxOn()&&now-lastDraw>=31){lastDraw=now;if(drawFrame()){fpsN++;drawTotal++;if(stats)stats.frame(now)}}
-  if(now-fpsT0>=2000){curFps=fpsN*1000/(now-fpsT0);fpsN=0;fpsT0=now;adapt()}
-}
-let fpsN=0,fpsT0=performance.now(),lowWins=0;
-function adapt(){
-  if(!fxOn()||!stream||document.hidden)return;
-  if(curFps<24){lowWins++}else lowWins=0;
-  if(lowWins>=2){lowWins=0;
-    if(qLv===0){qLv=1}
-    else if(qLv===1&&!recording()&&S.hiq){qLv=2}
-  }
-}
-requestAnimationFrame(loop);
-vid.addEventListener('pause',()=>{if(stream&&videoOK())vid.play().catch(()=>{})});
-
-/* ---------- camera & mic ---------- */
-let actx=null,anal=null,abuf=null;
-const audioOK=()=>{const a=stream&&stream.getAudioTracks()[0];return !!(a&&a.readyState==='live'&&!a.muted&&a.enabled)};
-const videoOK=()=>{const v=stream&&stream.getVideoTracks()[0];return !!(v&&v.readyState==='live'&&!v.muted)};
-let camBusy=null;
+/* ---------- camera: plain getUserMedia, nothing between the camera and the recorder ---------- */
+let stream=null,camBusy=null,frames=0;
+const trackOK=t=>!!(t&&t.readyState==='live'&&!t.muted&&t.enabled);
+const camOK=()=>!!stream&&trackOK(stream.getVideoTracks()[0])&&trackOK(stream.getAudioTracks()[0]);
+function camMsg(m){if(m){pmsg.textContent=m;pmsg.hidden=false}else pmsg.hidden=true}
+function stopCam(){if(stream){for(const t of stream.getTracks()){try{t.stop()}catch(e){}}stream=null}try{vid.srcObject=null}catch(e){}}
 function startCam(){if(!camBusy)camBusy=_startCam().finally(()=>camBusy=null);return camBusy}
 async function _startCam(){
-  lg('camera start');
-  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
-  fpPrev=null;camStartAt=0;
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){pmsg.hidden=false;pmsg.textContent='이 브라우저에서는 카메라를 쓸 수 없어요. Safari로 열어 주세요.';return}
-  pmsg.hidden=false;pmsg.textContent='카메라 준비 중…';
+  lg('camera start');stopCam();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camMsg('이 브라우저에서는 카메라를 쓸 수 없어요. Safari로 열어 주세요.');return false}
+  camMsg('카메라 준비 중…');
   const fm=S.back?'environment':'user';
-  const v={facingMode:fm,width:{ideal:S.hiq?1920:1280},height:{ideal:S.hiq?1080:720},frameRate:{ideal:30,max:30}};
-  try{stream=await navigator.mediaDevices.getUserMedia({video:v,audio:true})}
-  catch(e){
-    try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:fm},audio:true})}
-    catch(e2){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:fm}})}
-      catch(e3){pmsg.textContent='카메라 권한이 필요해요. 설정 → 앱 → Safari → 카메라·마이크를 ‘허용’으로 바꾼 뒤 다시 여세요.';return}}
+  const tries=[{video:{facingMode:fm,width:{ideal:S.hiq?1920:1280},height:{ideal:S.hiq?1080:720},frameRate:{ideal:30}},audio:true},{video:{facingMode:fm},audio:true},{video:true,audio:true}];
+  let st=null,err=null;
+  for(const c of tries){try{st=await navigator.mediaDevices.getUserMedia(c);break}catch(e){err=e;lg('getUserMedia 실패: '+e.name)}}
+  if(!st){camMsg(err&&err.name==='NotAllowedError'?'카메라·마이크 권한이 필요해요.\n설정 → 앱 → Safari → 카메라·마이크 ‘허용’ 후 여기를 눌러 주세요.':'카메라를 켜지 못했어요 ('+(err?err.name:'?')+').\n여기를 눌러 다시 시도');return false}
+  stream=st;
+  for(const t of st.getTracks()){
+    t.addEventListener('mute',()=>{if(stream!==st)return;lg(t.kind+' mute');if(recording()&&stats){stats.mutes++;toast('iPhone이 '+(t.kind==='video'?'카메라':'마이크')+'를 잠깐 멈췄어요. 녹화는 계속돼요.',false,5000)}});
+    t.addEventListener('unmute',()=>{if(stream===st)lg(t.kind+' unmute')});
+    t.addEventListener('ended',()=>{if(stream!==st)return;lg(t.kind+' ended');
+      if(recording()){if(stats)stats.ended=t.kind;stopRec();toast('iPhone이 촬영을 끊었어요. 지금까지 찍은 부분은 저장했어요.',false,8000)}
+      else if(!$('out').classList.contains('open'))camMsg('카메라가 꺼졌어요.\n여기를 눌러 다시 켜기')});
   }
-  if(!stream.getAudioTracks().length){try{const a=await navigator.mediaDevices.getUserMedia({audio:true});a.getAudioTracks().forEach(t=>stream.addTrack(t))}catch(e){}}
-  for(const t of stream.getTracks()){t.addEventListener('mute',()=>lg(t.kind+' muted'));t.addEventListener('unmute',()=>lg(t.kind+' unmuted'));t.addEventListener('ended',()=>lg(t.kind+' ended'))}
-  vid.srcObject=stream;try{await vid.play()}catch(e){}
-  try{
-    await new Promise(r=>{if(vid.videoWidth)r();else{vid.onloadedmetadata=()=>r();setTimeout(r,1500)}});
-    const vt=stream.getVideoTracks()[0];
-    if(vt&&innerHeight>innerWidth&&vid.videoWidth>vid.videoHeight&&vt.applyConstraints)
-      await vt.applyConstraints({width:{ideal:S.hiq?1080:720},height:{ideal:S.hiq?1920:1280},frameRate:{ideal:30,max:30}});
-  }catch(e){}
-  pmsg.hidden=true;lastVTChange=performance.now();camStartAt=vidAliveAt=micAliveAt=performance.now();hookMeter();
-  lg('camera ready '+vid.videoWidth+'x'+vid.videoHeight+' audio:'+stream.getAudioTracks().length);
-  if(!stream.getAudioTracks().length)toast('마이크가 꺼져 있어요 — 설정 → 앱 → Safari → 마이크 ‘허용’',false,6000);
+  vid.srcObject=st;try{await vid.play()}catch(e){lg('preview play: '+e.name)}
+  camMsg('');
+  const vt=st.getVideoTracks()[0],g=vt&&vt.getSettings?vt.getSettings():{};
+  lg('camera ready '+(g.width||'?')+'x'+(g.height||'?')+' audio:'+st.getAudioTracks().length);
+  return true;
 }
-function hookMeter(){
-  try{if(!stream||!stream.getAudioTracks().length)return;
-    if(!actx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;actx=new AC()}
-    const src=actx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
-    anal=actx.createAnalyser();anal.fftSize=512;abuf=new Uint8Array(anal.fftSize);fbuf=new Float32Array(anal.fftSize);src.connect(anal);
-  }catch(e){}
-}
-let silentSince=0;
-(function meter(){
-  requestAnimationFrame(meter);
-  if(!anal||(actx&&actx.state==='suspended'))return;
-  try{anal.getFloatTimeDomainData(fbuf);for(let k=0;k<fbuf.length;k+=4){if(fbuf[k]!==0){micAliveAt=performance.now();break}}}catch(e){micAliveAt=performance.now()}
-  anal.getByteTimeDomainData(abuf);let m=0;for(let k=0;k<abuf.length;k+=2){const d=Math.abs(abuf[k]-128);if(d>m)m=d}
-  const lv=Math.min(1,m/50);$('mic').firstElementChild.style.width=Math.round(lv*100)+'%';
-  if(recording()&&stats){stats.level(lv);
-    if(lv<.02){if(!silentSince)silentSince=performance.now()}else silentSince=0}
-})();
-const resumeAudio=()=>{try{if(actx&&actx.state==='suspended')actx.resume()}catch(e){}};
-document.addEventListener('pointerdown',resumeAudio,true);
+pmsg.addEventListener('click',e=>{e.stopPropagation();startCam()});
+/* passive frame counter (information only — never controls the recording) */
+if('requestVideoFrameCallback' in HTMLVideoElement.prototype){const f=()=>{frames++;try{vid.requestVideoFrameCallback(f)}catch(e){}};try{vid.requestVideoFrameCallback(f)}catch(e){}}
 
-/* ---------- recording ---------- */
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function waitLive(t0,ms){
-  const end=performance.now()+ms;
-  while(performance.now()<end){
-    resumeAudio();
-    const v=vidAliveAt>t0+250&&stream&&vid.videoWidth>0;
-    const m=!hasMic()||!micMeasurable()||micAliveAt>t0;
-    if(v&&m)return true;await sleep(100);
-  }
-  lg('waitLive failed v:'+(vidAliveAt>t0)+' m:'+(micAliveAt>t0)+' measurable:'+micMeasurable());return false;
-}
-async function prepTake(){
-  for(let a=0;a<2;a++){
-    lg('prepare take, attempt '+(a+1));
-    await startCam();
-    if(!stream)return false;
-    if(await waitLive(performance.now()-200,3000))return true;
-  }
-  return false;
-}
+/* ---------- recording: MediaRecorder straight on the camera stream ---------- */
 const MAX_SEC=600;
 function pickType(){
-  const ua=navigator.userAgent,apple=/iPhone|iPad|Macintosh/.test(ua)&&!/Chrome|CriOS|Android|Edg/.test(ua);
-  const L=apple?['video/mp4']:['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm'];
-  for(const t of L){try{if(window.MediaRecorder&&MediaRecorder.isTypeSupported(t))return t}catch(e){}}return '';
-}
-function newStats(){
-  let n=0,prevT=0,gap=0,peak=0,loud=0,samples=0;const o={frozenMs:0,deadMicMs:0,interrupted:''};
-  return Object.assign(o,{frame(t){if(prevT)gap=Math.max(gap,t-prevT);prevT=t;n++},level(l){samples++;if(l>peak)peak=l;if(l>.06)loud++},
-    get(){const sec=(performance.now()-recStart)/1000;return{sec,fps:n/Math.max(sec,.1),gap,peak,loudRatio:loud/Math.max(samples,1),frozenMs:o.frozenMs,deadMicMs:o.deadMicMs,interrupted:o.interrupted}}});
+  if(!window.MediaRecorder)return '';
+  for(const t of ['video/mp4','video/webm;codecs=vp9,opus','video/webm']){try{if(MediaRecorder.isTypeSupported(t))return t}catch(e){}}return '';
 }
 async function startRec(){
-  if(!stream||!videoOK()||!audioOK())await startCam();
-  if(!stream){toast('카메라를 켤 수 없어요');return}
-  if(!window.MediaRecorder){toast('이 기기에서는 녹화를 지원하지 않아요');return}
-  if(!stream.getAudioTracks().length){toast('마이크가 꺼져 있어서 녹화하지 않았어요 — 마이크 권한을 허용해 주세요',false,6000);return}
-  resumeAudio();
-  if(fxOn()){let tries=0;while(!drawFrame()&&tries++<30)await new Promise(r=>setTimeout(r,50))}
-  const useFx=fxOn()&&cvStream&&cvStream.getVideoTracks().length&&cv.width>0;
-  const rs=useFx?new MediaStream([...cvStream.getVideoTracks(),...stream.getAudioTracks()]):stream;
-  outType=pickType();chunks=[];
-  const opt=outType?{mimeType:outType,videoBitsPerSecond:S.hiq?8e6:4e6,audioBitsPerSecond:128000}:{};
-  try{rec=new MediaRecorder(rs,opt)}catch(e){try{rec=new MediaRecorder(rs)}catch(e2){toast('녹화를 시작하지 못했어요: '+e2.message);return}}
-  outType=rec.mimeType||outType||'video/mp4';
-  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-  rec.onstop=finish;
-  rec.onerror=e=>{toast('녹화 중 오류가 났어요 — 지금까지 찍은 부분을 저장해요');try{rec.stop()}catch(x){}};
-  stats=newStats();silentSince=0;
-  rec.start();recStart=performance.now();
-  $('bRec').classList.add('on');$('recChip').classList.add('on');
-  let stallSince=0;lg('recording start '+(useFx?'fx ':'raw ')+(cv.width||vid.videoWidth)+'x'+(cv.height||vid.videoHeight));
-  recT=setInterval(()=>{
-    const now=performance.now(),vD=vidDead(now),mD=micDead(now);
-    if(vD)stats.frozenMs+=250;if(mD)stats.deadMicMs+=250;
-    if(vD||mD){
-      if(!stallSince){stallSince=now;lg('stall: '+(vD?'picture frozen ':'')+(mD?'mic silent':''));vid.play().catch(()=>{});resumeAudio()}
-      else if(now-stallSince>3500){stats.interrupted=vD&&mD?'camera+mic':(vD?'camera':'mic');lg('auto stop: '+stats.interrupted);
-        stopRec();toast('iPhone이 '+(vD&&mD?'카메라·마이크':(vD?'카메라':'마이크'))+'를 멈췄어요. 지금까지 찍은 건 저장했어요. 녹화 버튼을 다시 누르면 새로 켜서 찍어요.',false,9000);return}
-    }else stallSince=0;
-    const s=(now-recStart)/1000,ch=$('recChip');
-    const quiet=silentSince&&performance.now()-silentSince>5000;
-    ch.textContent=fmtT(s)+(quiet?'  · 소리가 안 들려요':'');ch.classList.toggle('warn',!!quiet);
-    if(s>=MAX_SEC){toast('10분이 넘어서 자동으로 멈췄어요',true);stopRec()}
-  },250);
-  awake(true);play();
+  if(starting||recording())return;starting=true;
+  try{
+    if(!camOK()){lg('take: camera not ready → restart');await startCam();const t=performance.now();while(stream&&!camOK()&&performance.now()-t<2500)await sleep(100)}
+    if(!stream){toast('카메라를 켤 수 없어요. 작은 화면을 눌러 다시 켜 주세요.',false,6000);return}
+    if(!window.MediaRecorder){toast('이 기기에서는 녹화를 지원하지 않아요');return}
+    outType=pickType();chunks=[];
+    const opts=outType?[{mimeType:outType,videoBitsPerSecond:S.hiq?8e6:4e6,audioBitsPerSecond:128000},{mimeType:outType},{}]:[{}];
+    let r=null;for(const o of opts){try{r=new MediaRecorder(stream,o);break}catch(e){lg('MediaRecorder 생성 실패: '+e.name)}}
+    if(!r){toast('녹화를 시작하지 못했어요. 앱을 닫았다가 다시 열어 주세요.',false,6000);return}
+    outType=r.mimeType||outType||'video/mp4';
+    r.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+    r.onstop=()=>{lg('recorder stop, chunks:'+chunks.length);finish()};
+    r.onerror=e=>{lg('recorder error: '+(e.error&&e.error.name||'?'));toast('녹화 중 오류가 났어요. 지금까지 찍은 부분을 저장해요.',false,6000);stopRec()};
+    try{r.start()}catch(e){lg('start 실패: '+e.name);toast('녹화를 시작하지 못했어요 ('+e.name+')',false,6000);return}
+    rec=r;recStart=performance.now();stats={f0:frames,mutes:0,ended:'',sec:0,fps:0};
+    lg('recording start '+outType);
+    $('bRec').classList.add('on');$('recChip').classList.add('on');$('recChip').textContent='00:00';
+    recT=setInterval(()=>{const s=(performance.now()-recStart)/1000;$('recChip').textContent=fmtT(s);if(s>=MAX_SEC){toast('10분이 넘어서 자동으로 멈췄어요',true);stopRec()}},250);
+    awake(true);play();
+  }finally{starting=false}
 }
+let finished=true,stopGuard=null;
 function stopRec(){
-  clearInterval(recT);$('bRec').classList.remove('on');$('recChip').classList.remove('on','warn');stop();
-  if(rec&&rec.state!=='inactive'){$('busy').classList.add('on');stats&&(stats.final=stats.get());finished=false;
-    try{rec.stop()}catch(e){}
-    clearTimeout(stopGuard);stopGuard=setTimeout(()=>{if(!finished){if(chunks.length)finish();else{$('busy').classList.remove('on');toast('영상을 받지 못했어요. 한 번 더 찍어 주세요.',false,6000)}}},10000);
+  clearInterval(recT);$('bRec').classList.remove('on');$('recChip').classList.remove('on');stop();
+  if(rec&&rec.state!=='inactive'){
+    if(stats){stats.sec=(performance.now()-recStart)/1000;stats.fps=(frames-stats.f0)/Math.max(stats.sec,.1)}
+    $('busy').classList.add('on');finished=false;
+    try{rec.stop()}catch(e){lg('stop 실패: '+e.name)}
+    clearTimeout(stopGuard);stopGuard=setTimeout(()=>{if(finished)return;lg('stop guard fired, chunks:'+chunks.length);if(chunks.length)finish();else{finished=true;$('busy').classList.remove('on');toast('영상을 받지 못했어요. 한 번 더 찍어 주세요.',false,6000)}},30000);
   }
 }
 function safeName(t){return t.replace(/[\\/:*?"<>|\n\r]+/g,' ').replace(/\s+/g,' ').trim().slice(0,40)}
-let finished=true,stopGuard=null;
 function finish(){
-  if(finished&&!chunks.length)return;finished=true;clearTimeout(stopGuard);
+  if(finished)return;finished=true;clearTimeout(stopGuard);
   $('busy').classList.remove('on');
-  if(!chunks.length){toast('녹화된 내용이 없어요. 다시 찍어 주세요.');return}
+  if(!chunks.length){toast('녹화된 내용이 없어요. 다시 찍어 주세요.',false,5000);return}
   outBlob=new Blob(chunks,{type:outType.split(';')[0]});chunks=[];saved=false;
+  lg('file '+(outBlob.size/1048576).toFixed(1)+'MB');
+  stopCam();                       /* camera off while reviewing → normal playback sound, fresh camera for the next take */
   if(outUrl)URL.revokeObjectURL(outUrl);outUrl=URL.createObjectURL(outBlob);
   const ext=outType.includes('mp4')?'mp4':'webm',it=item(),d=new Date();
   const ts=String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'_'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');
   outName=(it.no?it.no+'_':'')+safeName(it.title||'prompter')+'_'+ts+'.'+ext;
   const o=$('oTitle');o.textContent='';const b=document.createElement('b');b.textContent=it.no||'';o.append(b,document.createTextNode(it.title||'촬영 결과'));
-  const v=$('outVid');v.onplay=()=>lg('result video play');v.src=outUrl;$('bDl').href=outUrl;$('bDl').download=outName;
-  $('ostat').textContent='';$('prog').classList.remove('on');$('prog').firstElementChild.style.width='0';
+  const v=$('outVid');v.src=outUrl;$('bDl').href=outUrl;$('bDl').download=outName;
+  $('ostat').textContent='끝까지 한 번 재생해서 확인한 뒤 저장하세요.';$('prog').classList.remove('on');$('prog').firstElementChild.style.width='0';
   $('bUp').style.display=conn?'':'none';$('bUp').disabled=false;$('bUp').textContent='원본소스에 올리기';
   resetConfirm();
   $('bNext').textContent=cur<items.length-1?'다음 대본 ▶':'마지막 대본 완료';
-  renderChecks(null);v.onloadedmetadata=()=>renderChecks(v);setTimeout(()=>renderChecks(v),1200);
+  renderChecks(null);v.onloadedmetadata=()=>renderChecks(v);setTimeout(()=>renderChecks(v),1500);
   $('out').classList.add('open');
 }
 function renderChecks(v){
-  const st=stats&&(stats.final||stats.get())||{sec:0,fps:0,gap:0,peak:0};
-  const W=v&&v.videoWidth,H=v&&v.videoHeight;
-  const hasAudioTrack=v&&v.audioTracks?v.audioTracks.length>0:null;
-  const list=[];
-  list.push([W?(W+'×'+H):'화면 확인 중',W?(H>=1280||W>=1280?'ok':''):'']);
-  list.push(['길이 '+fmtT(st.sec),'ok']);
-  {const mb=outBlob.size/1048576;list.push([(mb<10?mb.toFixed(1):mb.toFixed(0))+'MB','ok'])}
-  const sound=hasAudioTrack===false?false:(st.peak>.05&&(st.deadMicMs||0)<1500);
-  list.push([sound?'소리 녹음됨':'소리가 거의 없어요',sound?'ok':'bad']);
-  const frozenS=Math.round((st.frozenMs||0)/1000);
-  if(st.interrupted)list.push(['iPhone이 중간에 '+(st.interrupted==='mic'?'마이크':'카메라')+'를 멈춤','bad']);
-  else if(frozenS>=1)list.push(['화면 멈춤 '+frozenS+'초','bad']);
-  else if(st.fps<22)list.push(['끊김 주의 '+Math.round(st.fps)+'fps','bad']);
-  else list.push(['화면 멈춤 없음 · '+Math.round(st.fps)+'fps','ok']);
+  if(!outBlob)return;
+  const st=stats||{sec:0,fps:0,mutes:0,ended:''};
+  const W=v&&v.videoWidth,H=v&&v.videoHeight,list=[];
+  if(W)list.push([W+'×'+H,Math.max(W,H)>=1280?'ok':'']);
+  const dur=v&&isFinite(v.duration)&&v.duration>0?v.duration:0;
+  if(dur&&dur<st.sec-2)list.push(['영상이 '+fmtT(dur)+'에서 끊겼어요 (촬영 '+fmtT(st.sec)+')','bad']);
+  else list.push(['길이 '+fmtT(dur||st.sec),'ok']);
+  {const mb=outBlob.size/1048576;list.push([(mb<10?mb.toFixed(1):mb.toFixed(0))+'MB',mb>0.05?'ok':'bad'])}
+  if(v&&v.audioTracks&&v.readyState>=1)list.push(v.audioTracks.length?['소리 있음','ok']:['소리 없음','bad']);
+  if(st.ended)list.push(['iPhone이 중간에 촬영을 끊음','bad']);
+  else if(st.mutes)list.push(['중간에 '+st.mutes+'번 잠깐 멈춤','bad']);
+  else if(st.fps>=20)list.push([Math.round(st.fps)+'fps','ok']);
   const c=$('checks');c.textContent='';
   for(const [t,k] of list){const s=document.createElement('span');if(k)s.className=k;s.textContent=t;c.appendChild(s)}
 }
@@ -624,14 +462,14 @@ function renderChecks(v){
 let confirmT=null;
 function resetConfirm(){clearTimeout(confirmT);$('bClose').textContent='다시 찍기';$('bClose').classList.remove('warnb');$('bNext').classList.remove('warnb');$('bNext').classList.add('go');$('bNext').dataset.c='';$('bClose').dataset.c=''}
 function armConfirm(el,msg){el.dataset.c='1';el.textContent=msg;el.classList.add('warnb');el.classList.remove('go');clearTimeout(confirmT);confirmT=setTimeout(resetConfirm,3500)}
-function closeOut(){$('out').classList.remove('open');$('outVid').pause();$('outVid').removeAttribute('src');$('outVid').load();resetConfirm();lg('result closed → fresh camera');startCam()}
+function closeOut(){$('out').classList.remove('open');const v=$('outVid');try{v.pause()}catch(e){}v.removeAttribute('src');try{v.load()}catch(e){}resetConfirm();startCam()}
 
 /* ---------- save / share / upload ---------- */
 $('bShare').addEventListener('click',async()=>{
   if(!outBlob)return;
   const f=new File([outBlob],outName||'prompter.mp4',{type:outBlob.type||'video/mp4'});
   try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});saved=true;$('ostat').textContent='✓ 저장/공유 완료';return}}
-  catch(e){if(e.name==='AbortError')return}
+  catch(e){if(e.name==='AbortError')return;lg('share: '+e.name)}
   $('bDl').click();saved=true;$('ostat').textContent='✓ 파일로 저장했어요';
 });
 async function upload(){
@@ -661,24 +499,19 @@ $('bNext').addEventListener('click',()=>{
 });
 
 /* ---------- controls ---------- */
-$('bRec').addEventListener('click',e=>{e.stopPropagation();resumeAudio();
+$('bRec').addEventListener('click',e=>{e.stopPropagation();
   if(recording()){stopRec();return}
   if(cdT){stop();return}
+  if(starting)return;
   pos=0;draw();
-  const prep=prepTake();
-  countdown(async()=>{
-    const bz=$('busy');let shown=false;const st=setTimeout(()=>{shown=true;bz.firstElementChild.textContent='카메라 · 마이크 확인 중…';bz.classList.add('on')},300);
-    const ok=await prep;clearTimeout(st);if(shown){bz.classList.remove('on');bz.firstElementChild.textContent='영상 정리 중…'}
-    if(!ok){toast('카메라나 마이크가 응답하지 않아요. 앱을 완전히 닫았다가 다시 열어 주세요.',false,7000);return}
-    startRec();
-  })});
+  if(!camOK())startCam();
+  countdown(()=>{startRec()})});
 let dy=null,mv=0;
-stage.addEventListener('pointerdown',e=>{if(e.target.closest('#dock,#bView'))return;dy=e.clientY;mv=0});
+stage.addEventListener('pointerdown',e=>{if(e.target.closest('#dock,#bView,#pmsg'))return;dy=e.clientY;mv=0});
 stage.addEventListener('pointermove',e=>{if(dy===null)return;const d=dy-e.clientY;dy=e.clientY;mv+=Math.abs(d);if(mv>8){pos+=d;draw()}});
 stage.addEventListener('pointerup',()=>{if(dy===null)return;dy=null;if(mv<=8){if(recording()){playing?stop():play()}else toggleScroll();showDock()}});
 stage.addEventListener('pointercancel',()=>dy=null);
-const nextView=()=>{if(!S.pv){S.pv=true}set('view',(S.view+1)%3)};
-$('bView').addEventListener('click',e=>{e.stopPropagation();nextView()});
+$('bView').addEventListener('click',e=>{e.stopPropagation();if(!S.pv)S.pv=true;set('view',(S.view+1)%3)});
 const cb=(id,f)=>$(id).addEventListener('click',e=>{e.stopPropagation();f();showDock()});
 cb('bPlay',toggleScroll);cb('bTop',()=>{stop();pos=0;draw()});
 cb('bSlow',()=>set('sp',Math.max(5,S.sp-5)));cb('bFast',()=>set('sp',Math.min(200,S.sp+5)));
@@ -699,130 +532,89 @@ $('bImp').addEventListener('click',()=>{
 function connStat(){$('conn').value=conn;$('connS').textContent=conn?'✓ 연결됨 — 녹화 후 ‘원본소스에 올리기’로 바로 올라가요.':'연결 코드를 붙여넣으면 결과 화면에 ‘원본소스에 올리기’ 버튼이 생겨요. 연결 전에는 ‘저장 / 공유’ → Drive로 보내면 돼요.'}
 $('conn').addEventListener('input',e=>{const v=e.target.value.trim();conn=/^https:\/\/script\.google\.com\/.+#.+/.test(v)?v:'';LS('pcam.conn',conn);connStat();if(v&&!conn)$('connS').textContent='코드 형식이 맞지 않아요. 받은 코드를 그대로 붙여넣어 주세요.'});
 for(const k of R)$(k).addEventListener('input',e=>set(k,+e.target.value));
-for(const k of C)$(k).addEventListener('change',e=>{set(k,e.target.checked);if(k==='back'||k==='hiq')startCam()});
+for(const k of C)$(k).addEventListener('change',e=>{set(k,e.target.checked);if((k==='back'||k==='hiq')&&!recording())startCam()});
 
 /* ---------- self diagnosis ---------- */
 let diagRunning=false,diagReport='',diagUrl='';
-function dStep(id,title){const el=document.createElement('div');el.className='st run';el.id='ds_'+id;
+function dStep(title){const el=document.createElement('div');el.className='st run';
   const ic=document.createElement('div');ic.className='ic';const tx=document.createElement('div');const b=document.createElement('b');b.textContent=title;const sm=document.createElement('small');sm.textContent='확인 중…';tx.append(b,sm);el.append(ic,tx);$('dSteps').appendChild(el);return el}
 function dDone(el,state,msg){el.className='st '+state;el.querySelector('small').textContent=msg}
 async function runDiag(){
   if(diagRunning||recording())return;diagRunning=true;
   stop();$('dSteps').textContent='';$('dVerdict').className='';$('dActs').style.display='none';$('dRep').classList.remove('on');
-  $('dVid').classList.remove('on');$('dVid').removeAttribute('src');$('dSay').classList.remove('on');
-  const R={},issues=[],warns=[];
+  const dv=$('dVid');dv.classList.remove('on');dv.removeAttribute('src');
+  const Rr={},issues=[];
   const ua=navigator.userAgent,ios=(ua.match(/OS (\d+)_(\d+)/)||[]).slice(1).join('.');
-  R.device=(ios?'iOS '+ios:navigator.platform)+' · '+screen.width+'×'+screen.height+'@'+devicePixelRatio+'x'+(navigator.standalone?' · 홈화면 앱':' · 브라우저');
-  /* 1 device */
-  let el=dStep('dev','기기 · 브라우저');await sleep(150);
-  const isSafari=/Safari/.test(ua)&&!/CriOS|FxiOS|EdgiOS|Chrome/.test(ua);
-  if(/iPhone|iPad/.test(ua)&&!isSafari&&!navigator.standalone){issues.push('Safari가 아닌 앱에서 열려 있어요 → Safari로 열어 주세요');dDone(el,'bad',R.device+' · Safari가 아님')}
-  else dDone(el,'ok',R.device);
-  /* 2 camera */
-  el=dStep('cam','카메라');
-  if(!stream||!videoOK())await startCam();
-  await sleep(600);
-  const vt=stream&&stream.getVideoTracks()[0];
-  if(!vt){issues.push('카메라를 켤 수 없어요 → 설정 → 앱 → Safari → 카메라 허용');dDone(el,'bad','카메라를 켜지 못했어요')}
-  else{const g=vt.getSettings?vt.getSettings():{};R.cam=(vid.videoWidth+'×'+vid.videoHeight)+' · '+Math.round(g.frameRate||0)+'fps · '+(g.facingMode||(S.back?'environment':'user'));
-    const big=Math.max(vid.videoWidth,vid.videoHeight);
-    if(big<1280){warns.push('카메라 화질이 낮아요('+vid.videoWidth+'×'+vid.videoHeight+')');dDone(el,'warn',R.cam+' · 화질이 낮아요')}
-    else dDone(el,'ok',R.cam)}
-  /* 3 mic */
-  el=dStep('mic','마이크 · 소리');$('dSay').classList.add('on');resumeAudio();
-  let peak=0;const t0=performance.now();
-  while(performance.now()-t0<3000){if(anal){anal.getByteTimeDomainData(abuf);for(let k=0;k<abuf.length;k+=2){const d=Math.abs(abuf[k]-128);if(d>peak)peak=d}}await sleep(40)}
-  $('dSay').classList.remove('on');
-  const at=stream&&stream.getAudioTracks()[0];R.mic=at?('peak '+Math.round(peak/1.28)+'%'+(at.getSettings&&at.getSettings().sampleRate?(' · '+at.getSettings().sampleRate+'Hz'):'')):'없음';
-  if(!at){issues.push('마이크가 꺼져 있어요 → 설정 → 앱 → Safari → 마이크 허용');dDone(el,'bad','마이크를 쓸 수 없어요')}
-  else if(peak<4){warns.push('소리가 거의 안 잡혔어요 — 말을 했는데도 그렇다면 마이크를 가리고 있지 않은지 확인');dDone(el,'warn','소리가 거의 안 잡혔어요 ('+R.mic+')')}
-  else dDone(el,'ok','소리 잘 들어와요 ('+R.mic+')');
-  /* 4 gpu / smoothness at full quality */
-  el=dStep('gpu','보정 화면 부드러움');
-  let gpu='';try{const g2=gl||cv.getContext('webgl');const ext=g2&&g2.getExtension('WEBGL_debug_renderer_info');gpu=ext?g2.getParameter(ext.UNMASKED_RENDERER_WEBGL):''}catch(e){}
-  const qBefore=qLv;qLv=0;lowWins=0;await sleep(800);
-  let n0=fpsN,tA=performance.now();const samples=[];
-  for(let i=0;i<4;i++){await sleep(750);samples.push(curFps)}
-  const fps1=Math.round(samples.reduce((a,b)=>a+b,0)/samples.length);
-  R.fps=(S.fx?'':'[원본] ')+fps1+'fps @'+(S.fx?cv.width+'×'+cv.height:vid.videoWidth+'×'+vid.videoHeight)+(gpu?' · '+gpu:'')+(fxFail?' · 보정 꺼짐(WebGL 실패)':'');
-  if(!S.fx){dDone(el,'ok','안정 모드 — 카메라 원본 그대로 녹화 (보정 꺼짐)')}
-  else if(fxFail){warns.push('이 기기에서 보정 화면을 만들 수 없어 원본으로 녹화돼요');dDone(el,'warn','보정 없이 원본으로 녹화돼요')}
-  else if(fps1>=26){dDone(el,'ok','최고 화질에서 '+fps1+'fps — 부드러워요')}
-  else if(fps1>=20){qLv=Math.max(qBefore,1);warns.push('최고 화질에서 '+fps1+'fps라 보정을 가볍게 바꿨어요');dDone(el,'warn',fps1+'fps — 보정을 가볍게 바꿔서 부드럽게 맞췄어요')}
-  else{qLv=2;issues.push('보정 화면이 '+fps1+'fps로 느려요 → 720p로 낮췄어요. 그래도 끊기면 피부 보정을 꺼 주세요');dDone(el,'bad',fps1+'fps — 720p로 낮췄어요')}
-  R.q=['최고','가벼운 보정','720p'][qLv];
-  /* 5 recorder */
-  el=dStep('rec','녹화 기능');
-  const type=pickType();R.type=type||'(기본)';
-  if(!window.MediaRecorder){issues.push('이 iOS에서는 녹화가 안 돼요 → iOS를 최신으로 업데이트');dDone(el,'bad','녹화 기능 없음')}
-  else if(S.fx&&!cvStream&&!fxFail){warns.push('보정 화면을 녹화할 수 없어 원본으로 녹화돼요');dDone(el,'warn','원본 녹화만 가능')}
+  Rr.device=(ios?'iOS '+ios:navigator.platform)+' · '+screen.width+'×'+screen.height+(navigator.standalone?' · 홈화면 앱':' · 브라우저');
+  let el=dStep('기기 · 브라우저');await sleep(150);
+  if(/iPhone|iPad/.test(ua)&&/CriOS|FxiOS|EdgiOS|KAKAOTALK|NAVER|Instagram/.test(ua)){issues.push('Safari가 아닌 앱에서 열려 있어요 → Safari로 열어 주세요');dDone(el,'bad',Rr.device+' · Safari가 아님')}
+  else dDone(el,'ok',Rr.device);
+  el=dStep('카메라 · 마이크');
+  if(!camOK())await startCam();
+  {const t=performance.now();while(stream&&!camOK()&&performance.now()-t<2500)await sleep(100)}
+  const vt=stream&&stream.getVideoTracks()[0],at=stream&&stream.getAudioTracks()[0];
+  if(!vt||!at){issues.push('카메라나 마이크를 켤 수 없어요 → 설정 → 앱 → Safari → 카메라·마이크 허용');dDone(el,'bad','켜지 못했어요')}
+  else{const g=vt.getSettings?vt.getSettings():{};Rr.cam=(g.width||vid.videoWidth)+'×'+(g.height||vid.videoHeight)+' · '+Math.round(g.frameRate||0)+'fps · 영상 '+(trackOK(vt)?'정상':'멈춤')+' · 마이크 '+(trackOK(at)?'정상':'멈춤');
+    if(!trackOK(vt)||!trackOK(at)){issues.push('iPhone이 카메라/마이크를 멈춰 둔 상태예요 → 다른 앱의 통화·녹음을 끄고 다시 진단');dDone(el,'bad',Rr.cam)}else dDone(el,'ok',Rr.cam)}
+  el=dStep('녹화 기능');
+  const type=pickType();Rr.type=type||'(기본)';
+  if(!window.MediaRecorder){issues.push('이 iOS에서는 녹화가 안 돼요 → iOS 업데이트 필요');dDone(el,'bad','녹화 기능 없음')}
   else dDone(el,'ok','지원됨 · '+(type||'기본 형식')+(('wakeLock' in navigator)?' · 화면 꺼짐 방지 ✓':' · 화면 꺼짐 방지 ✗'));
-  if(!('wakeLock' in navigator))warns.push('화면 꺼짐 방지가 안 돼요 → 설정 → 디스플레이 → 자동 잠금 ‘안 함’으로');
-  /* 6 test recording */
-  el=dStep('test','5초 테스트 녹화');
-  let tr=null;
+  el=dStep('5초 테스트 녹화');
   if(window.MediaRecorder&&stream){
     try{
-      await sleep(600);sizeLock=true;
-      const useFx=fxOn()&&cvStream&&cv.width>0;
-      const rs=useFx?new MediaStream([...cvStream.getVideoTracks(),...stream.getAudioTracks()]):stream;
-      const ch=[];const r=new MediaRecorder(rs,type?{mimeType:type,videoBitsPerSecond:S.hiq?8e6:4e6}:{});
+      const ch=[];let r;try{r=new MediaRecorder(stream,type?{mimeType:type}:{})}catch(e){r=new MediaRecorder(stream)}
       r.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};
-      const doneP=new Promise(res=>{r.onstop=res;setTimeout(res,9000)});
-      const f0=drawTotal;r.start();const ts=performance.now();let frz=0,mute=0;const mon=setInterval(()=>{const n=performance.now();if(vidDead(n))frz+=250;if(micDead(n))mute+=250},250);
+      const doneP=new Promise(res=>{r.onstop=res;setTimeout(res,12000)});
+      const f0=frames,ts=performance.now();r.start();
       for(let i=5;i>0;i--){el.querySelector('small').textContent='녹화 중… '+i;await sleep(1000)}
-      const recFps=(drawTotal-f0)/((performance.now()-ts)/1000);
-      clearInterval(mon);r.stop();await doneP;sizeLock=false;
+      const fps=Math.round((frames-f0)/((performance.now()-ts)/1000));
+      try{r.stop()}catch(e){}await doneP;
       const blob=new Blob(ch,{type:(r.mimeType||type||'video/mp4').split(';')[0]});
       if(diagUrl)URL.revokeObjectURL(diagUrl);diagUrl=URL.createObjectURL(blob);
-      const v=$('dVid');v.src=diagUrl;v.classList.add('on');
-      await new Promise(res=>{v.onloadedmetadata=res;v.onerror=res;setTimeout(res,4000)});
-      const aud=v.audioTracks?v.audioTracks.length:null;
-      tr={size:blob.size,w:v.videoWidth,h:v.videoHeight,dur:isFinite(v.duration)?v.duration:null,aud,recFps:Math.round(recFps),frz,mute};
-      R.test=tr.w+'×'+tr.h+' · '+(tr.dur?tr.dur.toFixed(1)+'s':'?s')+' · '+(blob.size/1048576).toFixed(1)+'MB'+(aud===null?'':(aud>0?' · 소리 ✓':' · 소리 없음'))+' · 녹화중 '+tr.recFps+'fps';
+      dv.src=diagUrl;dv.classList.add('on');
+      await new Promise(res=>{dv.onloadedmetadata=res;dv.onerror=res;setTimeout(res,4000)});
+      const aud=dv.audioTracks?dv.audioTracks.length:null,dur=isFinite(dv.duration)?dv.duration:0;
+      Rr.test=dv.videoWidth+'×'+dv.videoHeight+' · '+(dur?dur.toFixed(1)+'s':'?s')+' · '+(blob.size/1048576).toFixed(1)+'MB'+(aud===null?'':(aud>0?' · 소리 있음':' · 소리 없음'))+(fps?' · '+fps+'fps':'');
       const probs=[];
-      if(!blob.size)probs.push('파일이 비어 있음');
-      if(tr.w&&Math.max(tr.w,tr.h)<1280)probs.push('화질 낮음');
-      if(aud===0)probs.push('소리 트랙 없음');
-      if(tr.recFps<20)probs.push('녹화 중 끊김');
-      if(frz>=1000)probs.push('화면 멈춤 '+(frz/1000).toFixed(1)+'초');
-      if(mute>=1500)probs.push('마이크 무음 '+(mute/1000).toFixed(1)+'초');
-      if(probs.length){issues.push('테스트 녹화 문제: '+probs.join(', '));dDone(el,'bad',R.test)}
-      else dDone(el,'ok',R.test+' — 아래에서 재생해 보세요');
-    }catch(e){sizeLock=false;issues.push('테스트 녹화 실패: '+e.message);dDone(el,'bad','실패 — '+e.message)}
+      if(blob.size<20000)probs.push('파일이 비어 있음');
+      if(dur&&dur<3.5)probs.push('영상이 '+dur.toFixed(1)+'초에서 끊김');
+      if(aud===0)probs.push('소리 없음');
+      if(probs.length){issues.push('테스트 녹화 문제: '+probs.join(', '));dDone(el,'bad',Rr.test)}
+      else dDone(el,'ok',Rr.test+' — 아래에서 재생해 보세요');
+    }catch(e){issues.push('테스트 녹화 실패: '+e.name);dDone(el,'bad','실패 — '+e.name)}
   }else dDone(el,'bad','녹화할 수 없어요');
-  /* verdict */
   const V=$('dVerdict');V.className='on '+(issues.length?'bad':'ok');
-  $('dVH').textContent=issues.length?'확인이 필요해요':(warns.length?'촬영 가능해요 (참고 사항 있음)':'촬영 준비 완료 ✓');
-  $('dVP').textContent=issues.length?issues.join(' / '):(warns.length?warns.join(' / '):'카메라 · 소리 · 보정 · 녹화 모두 정상이에요. 바로 찍으셔도 돼요.');
-  diagReport=['[프롬프터 자가진단 v10] '+new Date().toLocaleString('ko-KR'),
-    '기기: '+R.device,'카메라: '+(R.cam||'-'),'마이크: '+(R.mic||'-'),'보정: '+(R.fps||'-')+' → '+R.q,'녹화형식: '+R.type,'테스트: '+(R.test||'-'),
-    '설정: 보정'+(S.fx?'켬':'끔')+' 매끈'+S.sm+' 밝기'+S.br+' 갸름'+S.sl+'% 1080p'+(S.hiq?'켬':'끔')+' 미러저장'+(S.mo?'켬':'끔'),
-    '문제: '+(issues.join(' / ')||'없음'),'참고: '+(warns.join(' / ')||'없음'),'UA: '+ua,'--- 기록 ---'].concat(LOG.slice(-30)).join('\n');
+  $('dVH').textContent=issues.length?'확인이 필요해요':'촬영 준비 완료 ✓';
+  $('dVP').textContent=issues.length?issues.join(' / '):'카메라 · 마이크 · 녹화 모두 정상이에요. 아래 테스트 영상을 재생해서 화면과 소리를 확인해 보세요.';
+  diagReport=['[프롬프터 자가진단 '+VER+'] '+new Date().toLocaleString('ko-KR'),'기기: '+Rr.device,'카메라: '+(Rr.cam||'-'),'녹화형식: '+Rr.type,'테스트: '+(Rr.test||'-'),
+    '문제: '+(issues.join(' / ')||'없음'),'UA: '+ua,'--- 기록 ---'].concat(LOG.slice(-40)).join('\n');
   $('dRep').value=diagReport;$('dActs').style.display='';$('diag').scrollTop=0;
   diagRunning=false;
 }
 $('bDiag').addEventListener('click',()=>{$('sheet').classList.remove('open');$('diag').classList.add('open');runDiag()});
 $('dAgain').addEventListener('click',runDiag);
-$('dClose').addEventListener('click',()=>{if(diagRunning)return;$('diag').classList.remove('open');$('dVid').pause();render()});
+$('dClose').addEventListener('click',()=>{if(diagRunning)return;$('diag').classList.remove('open');try{$('dVid').pause()}catch(e){}render()});
 $('dCopy').addEventListener('click',async()=>{
-  try{await navigator.clipboard.writeText(diagReport);$('dCopy').textContent='✓ 복사됐어요 — 대화창에 붙여넣기';}
+  try{await navigator.clipboard.writeText(diagReport);$('dCopy').textContent='✓ 복사됐어요 — 대화창에 붙여넣기'}
   catch(e){const t=$('dRep');t.classList.add('on');t.focus();t.select();try{document.execCommand('copy');$('dCopy').textContent='✓ 복사됐어요'}catch(x){$('dCopy').textContent='아래 글을 길게 눌러 복사해 주세요'}}
   setTimeout(()=>$('dCopy').textContent='결과 복사하기',4000);
 });
 
 /* ---------- lifecycle ---------- */
 document.addEventListener('visibilitychange',()=>{
+  lg('page '+document.visibilityState);
   if(document.visibilityState==='hidden'){
-    if(recording()){stopRec();toast('앱을 벗어나서 녹화를 멈추고 저장했어요',true,5000)}
+    if(recording()){stopRec();toast('앱을 벗어나서 녹화를 멈추고 저장했어요',true,6000)}
   }else{
     if(playing)awake(true);
-    if(!recording()&&(!videoOK()||!audioOK()))startCam();
+    if(!recording()&&!$('out').classList.contains('open')&&!camOK())startCam();
   }
 });
 const ro=new ResizeObserver(()=>apply());ro.observe(stage);
+lg(VER+' loaded');
 render();startCam();
-window.__pcam={log:()=>LOG.slice(),alive:()=>({v:performance.now()-vidAliveAt,m:performance.now()-micAliveAt}),get stream(){return stream},diag:()=>diagReport,fps:()=>curFps,q:()=>qLv,get rec(){return rec},get stats(){return stats&&stats.get()},get outBlob(){return outBlob},fxFail:()=>fxFail,items:()=>items.length,cur:()=>cur};
+window.__pcam={get rec(){return rec},get outBlob(){return outBlob},get stream(){return stream},get stats(){return stats},log:()=>LOG.slice(),cur:()=>cur,diag:()=>diagReport,camOK};
 }
 </script>
 </body>
