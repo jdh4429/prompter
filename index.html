@@ -185,7 +185,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:30px}
 
 <div id="sheet" class="sheet">
   <div class="shead"><h1>대본 · 설정</h1><button id="bDone">완료</button></div>
-  <div class="card"><h2>iPhone 점검</h2><p class="small">촬영 전에 한 번 돌려 보세요. 카메라 · 마이크 · 5초 테스트 녹화까지 약 10초 걸려요.</p><button class="ghost" id="bDiag" style="background:var(--yel);color:#000;font-weight:700">자가진단 시작</button></div>
+  <div class="card"><h2>iPhone 점검</h2><p class="small">촬영 전에 한 번 돌려 보세요. 20초 테스트 녹화로 화면이 끝까지 찍히는지 확인해요. 약 25초 걸려요.</p><button class="ghost" id="bDiag" style="background:var(--yel);color:#000;font-weight:700">자가진단 시작</button></div>
   <div class="card"><h2>대본 목록 · 눌러서 고르기</h2><div class="list" id="list"></div></div>
   <div class="card"><h2>지금 대본 고치기</h2><textarea id="src" placeholder="대본을 붙여넣으세요"></textarea><button class="ghost" id="bRevert">원래 대본으로 되돌리기</button></div>
   <div class="card"><h2>시선 · 눈동자 덜 움직이게</h2>
@@ -264,7 +264,7 @@ function parseTSV(s){
 function toItems(s){return parseTSV(s).filter(r=>/^\s*\d+\s*$/.test(r[0]||'')&&(r[2]||'').trim()).map(r=>({no:r[0].trim(),title:(r[1]||'').replace(/\s*\n\s*/g,' ').trim(),body:(r[2]||'').trim(),ref:(r[3]||'').trim()}))}
 
 /* ---------- state ---------- */
-const VER='v11';
+const VER='v12';
 const SEED=JSON.parse($('seed').textContent);
 const D={w:62,mk:12,vis:3,fs:30,lh:1.4,sp:30,cd:true,pv:true,back:false,hiq:true,grd:true,view:1};
 const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
@@ -383,6 +383,68 @@ pmsg.addEventListener('click',e=>{e.stopPropagation();startCam()});
 /* passive frame counter (information only — never controls the recording) */
 if('requestVideoFrameCallback' in HTMLVideoElement.prototype){const f=()=>{frames++;try{vid.requestVideoFrameCallback(f)}catch(e){}};try{vid.requestVideoFrameCallback(f)}catch(e){}}
 
+/* ---------- fMP4 inspector: reads only box headers + moov/moof (never the media data) ---------- */
+async function mp4Check(blob){
+  const rd=async(o,n)=>new DataView(await blob.slice(o,Math.min(o+n,blob.size)).arrayBuffer());
+  const typ=(d,o)=>String.fromCharCode(d.getUint8(o),d.getUint8(o+1),d.getUint8(o+2),d.getUint8(o+3));
+  const kids=(d,s,e)=>{const r=[];let o=s;while(o+8<=e){let z=d.getUint32(o),h=8;if(z===1){z=d.getUint32(o+8)*4294967296+d.getUint32(o+12);h=16}else if(z===0)z=e-o;if(z<h||o+z>e)break;r.push({t:typ(d,o+4),s:o+h,e:o+z});o+=z}return r};
+  const find=(d,b,t)=>kids(d,b.s,b.e).filter(x=>x.t===t);
+  const tracks={};let frag=false,patches=[],off=0,guard=0;
+  while(off+8<=blob.size&&guard++<20000){
+    const h=await rd(off,16);let size=h.getUint32(0),hl=8;const t=typ(h,4);
+    if(size===1){size=h.getUint32(8)*4294967296+h.getUint32(12);hl=16}else if(size===0)size=blob.size-off;
+    if(size<hl)break;
+    if(t==='moov'){
+      const d=await rd(off,size),top={s:hl,e:d.byteLength};
+      for(const tk of find(d,top,'trak')){
+        const tkhd=find(d,tk,'tkhd')[0],mdia=find(d,tk,'mdia')[0];if(!tkhd||!mdia)continue;
+        const id=d.getUint32(tkhd.s+(d.getUint8(tkhd.s)===1?20:12));
+        const mdhd=find(d,mdia,'mdhd')[0],hdlr=find(d,mdia,'hdlr')[0];if(!mdhd||!hdlr)continue;
+        const v1=d.getUint8(mdhd.s)===1,ts=d.getUint32(mdhd.s+(v1?20:12));
+        const dur=v1?d.getUint32(mdhd.s+24)*4294967296+d.getUint32(mdhd.s+28):d.getUint32(mdhd.s+16);
+        tracks[id]={kind:typ(d,hdlr.s+8),ts:ts||1,dd:0,n:0,end:0,hold:0,next:null,mdhd:dur};
+      }
+      const mvex=find(d,top,'mvex')[0];
+      if(mvex)for(const tx of find(d,mvex,'trex')){const id=d.getUint32(tx.s+4);if(tracks[id])tracks[id].dd=d.getUint32(tx.s+12)}
+    }else if(t==='moof'){
+      frag=true;const d=await rd(off,size),top={s:hl,e:d.byteLength};
+      for(const tf of find(d,top,'traf')){
+        const tfhd=find(d,tf,'tfhd')[0];if(!tfhd)continue;
+        const fl=d.getUint32(tfhd.s)&0xffffff,id=d.getUint32(tfhd.s+4),T=tracks[id];if(!T)continue;
+        let p=tfhd.s+8;if(fl&1)p+=8;if(fl&2)p+=4;let dd=T.dd;if(fl&8)dd=d.getUint32(p);
+        const tfdt=find(d,tf,'tfdt')[0];
+        let time=tfdt?(d.getUint8(tfdt.s)===1?d.getUint32(tfdt.s+4)*4294967296+d.getUint32(tfdt.s+8):d.getUint32(tfdt.s+4)):(T.next||0);
+        if(T.next!==null&&time>T.next)T.hold=Math.max(T.hold,(time-T.next)/T.ts);   /* gap between fragments */
+        for(const tr of find(d,tf,'trun')){
+          const f=d.getUint32(tr.s)&0xffffff,cnt=d.getUint32(tr.s+4);let q=tr.s+8;if(f&1)q+=4;if(f&4)q+=4;
+          const step=((f&0x100)?4:0)+((f&0x200)?4:0)+((f&0x400)?4:0)+((f&0x800)?4:0);
+          for(let i=0;i<cnt&&q+step<=tr.e;i++,q+=step){
+            let du=dd;
+            if(f&0x100){du=d.getUint32(q);if(du>=0x7fffffff){const fix=dd||Math.round(T.ts/30)||1;patches.push({at:off+q,v:fix});du=fix}}
+            if(T.kind==='vide')T.hold=Math.max(T.hold,du/T.ts);
+            time+=du;T.n++;
+          }
+        }
+        T.next=time;T.end=Math.max(T.end,time/T.ts);
+      }
+    }
+    off+=size;
+  }
+  let V=null,A=null;for(const k in tracks){const T=tracks[k];if(T.kind==='vide'&&!V)V=T;if(T.kind==='soun'&&!A)A=T}
+  if(!V)return {known:false};
+  if(!frag){V.end=V.mdhd/V.ts;if(A)A.end=A.mdhd/A.ts}
+  const vEnd=V.end,aEnd=A?A.end:0,total=Math.max(vEnd,aEnd);
+  const lastReal=frag?vEnd-V.hold:vEnd;                 /* where the picture really stops if the last frame is being held */
+  const frozen=V.hold>1.5||(A&&aEnd-vEnd>1.5);
+  let fixed=blob;
+  if(patches.length){
+    const parts=[];let c=0;
+    for(const p of patches.sort((a,b)=>a.at-b.at)){parts.push(blob.slice(c,p.at));const b=new DataView(new ArrayBuffer(4));b.setUint32(0,p.v);parts.push(b.buffer);c=p.at+4}
+    parts.push(blob.slice(c));fixed=new Blob(parts,{type:blob.type});
+  }
+  return {known:true,frag,vFrames:V.n,vEnd,aEnd,hasAudio:!!(A&&(A.n>0||A.end>0)),hold:V.hold,frozen,stopAt:frozen?(V.hold>1.5?Math.max(0,lastReal):vEnd):0,total,patched:patches.length,blob:fixed};
+}
+
 /* ---------- recording: MediaRecorder straight on the camera stream ---------- */
 const MAX_SEC=600;
 function pickType(){
@@ -400,10 +462,10 @@ async function startRec(){
     let r=null;for(const o of opts){try{r=new MediaRecorder(stream,o);break}catch(e){lg('MediaRecorder 생성 실패: '+e.name)}}
     if(!r){toast('녹화를 시작하지 못했어요. 앱을 닫았다가 다시 열어 주세요.',false,6000);return}
     outType=r.mimeType||outType||'video/mp4';
-    r.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+    let big=0,small=0;r.ondataavailable=e=>{if(!e.data||!e.data.size)return;chunks.push(e.data);if(e.data.size>150000){big++;small=0}else if(big>=3&&e.data.size<60000&&rec===r&&r.state==='recording'){if(++small===4){lg('video data stopped (audio-only chunks)');$('recChip').classList.add('warn');toast('화면 기록이 멈춘 것 같아요. 정지하고 다시 찍어 주세요.',false,8000)}}};
     r.onstop=()=>{lg('recorder stop, chunks:'+chunks.length);finish()};
     r.onerror=e=>{lg('recorder error: '+(e.error&&e.error.name||'?'));toast('녹화 중 오류가 났어요. 지금까지 찍은 부분을 저장해요.',false,6000);stopRec()};
-    try{r.start()}catch(e){lg('start 실패: '+e.name);toast('녹화를 시작하지 못했어요 ('+e.name+')',false,6000);return}
+    try{r.start(1000)}catch(e){lg('start 실패: '+e.name);toast('녹화를 시작하지 못했어요 ('+e.name+')',false,6000);return}
     rec=r;recStart=performance.now();stats={f0:frames,mutes:0,ended:'',sec:0,fps:0};
     lg('recording start '+outType);
     $('bRec').classList.add('on');$('recChip').classList.add('on');$('recChip').textContent='00:00';
@@ -411,9 +473,9 @@ async function startRec(){
     awake(true);play();
   }finally{starting=false}
 }
-let finished=true,stopGuard=null;
+let finished=true,stopGuard=null,chk=null;
 function stopRec(){
-  clearInterval(recT);$('bRec').classList.remove('on');$('recChip').classList.remove('on');stop();
+  clearInterval(recT);$('bRec').classList.remove('on');$('recChip').classList.remove('on','warn');stop();
   if(rec&&rec.state!=='inactive'){
     if(stats){stats.sec=(performance.now()-recStart)/1000;stats.fps=(frames-stats.f0)/Math.max(stats.sec,.1)}
     $('busy').classList.add('on');finished=false;
@@ -439,22 +501,24 @@ function finish(){
   $('bUp').style.display=conn?'':'none';$('bUp').disabled=false;$('bUp').textContent='원본소스에 올리기';
   resetConfirm();
   $('bNext').textContent=cur<items.length-1?'다음 대본 ▶':'마지막 대본 완료';
-  renderChecks(null);v.onloadedmetadata=()=>renderChecks(v);setTimeout(()=>renderChecks(v),1500);
+  chk=null;renderChecks(v);v.onloadedmetadata=()=>renderChecks(v);
   $('out').classList.add('open');
+  const mine=outBlob;mp4Check(mine).then(r=>{if(outBlob!==mine)return;chk=r;lg('check '+(r.known?'frames:'+r.vFrames+' v:'+r.vEnd.toFixed(1)+' a:'+r.aEnd.toFixed(1)+' hold:'+r.hold.toFixed(1)+' fix:'+r.patched:'unknown format'));if(r.known&&r.patched){outBlob=r.blob;URL.revokeObjectURL(outUrl);outUrl=URL.createObjectURL(outBlob);v.src=outUrl;$('bDl').href=outUrl}renderChecks(v);if(r.known&&r.frozen)$('ostat').textContent='이 영상은 화면이 중간에 멈췄어요. 다시 찍어 주세요.'}).catch(e=>{lg('check 실패: '+e.message);chk={known:false};renderChecks(v)});
 }
 function renderChecks(v){
   if(!outBlob)return;
   const st=stats||{sec:0,fps:0,mutes:0,ended:''};
   const W=v&&v.videoWidth,H=v&&v.videoHeight,list=[];
   if(W)list.push([W+'×'+H,Math.max(W,H)>=1280?'ok':'']);
-  const dur=v&&isFinite(v.duration)&&v.duration>0?v.duration:0;
-  if(dur&&dur<st.sec-2)list.push(['영상이 '+fmtT(dur)+'에서 끊겼어요 (촬영 '+fmtT(st.sec)+')','bad']);
-  else list.push(['길이 '+fmtT(dur||st.sec),'ok']);
+  list.push(['길이 '+fmtT(chk&&chk.known?chk.total:st.sec),'ok']);
   {const mb=outBlob.size/1048576;list.push([(mb<10?mb.toFixed(1):mb.toFixed(0))+'MB',mb>0.05?'ok':'bad'])}
-  if(v&&v.audioTracks&&v.readyState>=1)list.push(v.audioTracks.length?['소리 있음','ok']:['소리 없음','bad']);
+  if(!chk)list.push(['영상 검사 중…','']);
+  else if(chk.known){
+    list.push(chk.frozen?['화면이 '+fmtT(chk.stopAt)+'에서 멈춤','bad']:['화면 끝까지 정상','ok']);
+    list.push(chk.hasAudio?['소리 있음','ok']:['소리 없음','bad']);
+  }
   if(st.ended)list.push(['iPhone이 중간에 촬영을 끊음','bad']);
   else if(st.mutes)list.push(['중간에 '+st.mutes+'번 잠깐 멈춤','bad']);
-  else if(st.fps>=20)list.push([Math.round(st.fps)+'fps','ok']);
   const c=$('checks');c.textContent='';
   for(const [t,k] of list){const s=document.createElement('span');if(k)s.className=k;s.textContent=t;c.appendChild(s)}
 }
@@ -560,26 +624,27 @@ async function runDiag(){
   const type=pickType();Rr.type=type||'(기본)';
   if(!window.MediaRecorder){issues.push('이 iOS에서는 녹화가 안 돼요 → iOS 업데이트 필요');dDone(el,'bad','녹화 기능 없음')}
   else dDone(el,'ok','지원됨 · '+(type||'기본 형식')+(('wakeLock' in navigator)?' · 화면 꺼짐 방지 ✓':' · 화면 꺼짐 방지 ✗'));
-  el=dStep('5초 테스트 녹화');
+  el=dStep('20초 테스트 녹화');
   if(window.MediaRecorder&&stream){
     try{
       const ch=[];let r;try{r=new MediaRecorder(stream,type?{mimeType:type}:{})}catch(e){r=new MediaRecorder(stream)}
       r.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};
       const doneP=new Promise(res=>{r.onstop=res;setTimeout(res,12000)});
-      const f0=frames,ts=performance.now();r.start();
-      for(let i=5;i>0;i--){el.querySelector('small').textContent='녹화 중… '+i;await sleep(1000)}
+      const f0=frames,ts=performance.now();r.start(1000);
+      for(let i=20;i>0;i--){el.querySelector('small').textContent='녹화 중… '+i;await sleep(1000)}
       const fps=Math.round((frames-f0)/((performance.now()-ts)/1000));
       try{r.stop()}catch(e){}await doneP;
       const blob=new Blob(ch,{type:(r.mimeType||type||'video/mp4').split(';')[0]});
+      const ck=await mp4Check(blob).catch(()=>({known:false}));
       if(diagUrl)URL.revokeObjectURL(diagUrl);diagUrl=URL.createObjectURL(blob);
       dv.src=diagUrl;dv.classList.add('on');
       await new Promise(res=>{dv.onloadedmetadata=res;dv.onerror=res;setTimeout(res,4000)});
       const aud=dv.audioTracks?dv.audioTracks.length:null,dur=isFinite(dv.duration)?dv.duration:0;
-      Rr.test=dv.videoWidth+'×'+dv.videoHeight+' · '+(dur?dur.toFixed(1)+'s':'?s')+' · '+(blob.size/1048576).toFixed(1)+'MB'+(aud===null?'':(aud>0?' · 소리 있음':' · 소리 없음'))+(fps?' · '+fps+'fps':'');
+      Rr.test=dv.videoWidth+'×'+dv.videoHeight+' · '+((ck.known?ck.total:dur)||0).toFixed(1)+'s'+' · '+(blob.size/1048576).toFixed(1)+'MB'+(ck.known?(ck.frozen?' · 화면 멈춤':' · 화면 정상')+(ck.hasAudio?' · 소리 있음':' · 소리 없음'):'')+(fps?' · '+fps+'fps':'');
       const probs=[];
       if(blob.size<20000)probs.push('파일이 비어 있음');
-      if(dur&&dur<3.5)probs.push('영상이 '+dur.toFixed(1)+'초에서 끊김');
-      if(aud===0)probs.push('소리 없음');
+      if(ck.known&&ck.frozen)probs.push('화면이 '+ck.stopAt.toFixed(1)+'초에서 멈춤');
+      if(ck.known&&!ck.hasAudio)probs.push('소리 없음');
       if(probs.length){issues.push('테스트 녹화 문제: '+probs.join(', '));dDone(el,'bad',Rr.test)}
       else dDone(el,'ok',Rr.test+' — 아래에서 재생해 보세요');
     }catch(e){issues.push('테스트 녹화 실패: '+e.name);dDone(el,'bad','실패 — '+e.name)}
