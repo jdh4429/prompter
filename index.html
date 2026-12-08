@@ -199,14 +199,14 @@ input[type=range]{width:100%;accent-color:var(--yel);height:30px}
     <div class="row"><label for="lh">줄 간격</label><input id="lh" type="range" min="1.1" max="2" step="0.05"><output id="lhO"></output></div>
     <div class="row"><label for="sp">속도</label><input id="sp" type="range" min="5" max="200" step="5"><output id="spO"></output></div>
   </div>
-  <div class="card"><h2>보정 · 화면에 보이는 그대로 녹화돼요</h2>
-    <label class="sw"><span>피부 보정</span><input type="checkbox" id="fx"></label>
+  <div class="card"><h2>보정</h2>
+    <label class="sw"><span>피부 보정 (실험)<small>켜면 iPhone에서 녹화가 중간에 멈출 수 있어요. 끄면 카메라 원본을 그대로 녹화해서 가장 안정적이에요.</small></span><input type="checkbox" id="fx"></label>
     <div class="row"><label for="sm">피부 매끈</label><input id="sm" type="range" min="0" max="100" step="5"><output id="smO"></output></div>
     <div class="row"><label for="br">뽀샤시 밝기</label><input id="br" type="range" min="0" max="100" step="5"><output id="brO"></output></div>
     <div class="row"><label for="sl">갸름하게</label><input id="sl" type="range" min="0" max="6" step="1"><output id="slO"></output></div>
   </div>
   <div class="card"><h2>촬영</h2>
-    <label class="sw"><span>찍을 때 화면 그대로 저장<small>끄면 남이 보는 방향(좌우 반전)으로 저장</small></span><input type="checkbox" id="mo"></label>
+    <label class="sw"><span>보정 켰을 때 거울 방향으로 저장<small>보정을 끈 안정 모드에서는 화면과 결과 모두 남이 보는 방향으로 똑같이 나와요</small></span><input type="checkbox" id="mo"></label>
     <label class="sw"><span>고화질 1080p</span><input type="checkbox" id="hiq"></label>
     <label class="sw"><span>3초 카운트다운</span><input type="checkbox" id="cd"></label>
     <label class="sw"><span>구도 격자</span><input type="checkbox" id="grd"></label>
@@ -272,9 +272,10 @@ function toItems(s){return parseTSV(s).filter(r=>/^\s*\d+\s*$/.test(r[0]||'')&&(
 
 /* ---------- state ---------- */
 const SEED=JSON.parse($('seed').textContent);
-const D={w:62,mk:12,vis:3,fs:30,lh:1.4,sp:30,cd:true,pv:true,back:false,hiq:true,grd:true,fx:true,mo:true,sm:45,br:35,sl:2,view:1};
+const D={w:62,mk:12,vis:3,fs:30,lh:1.4,sp:30,cd:true,pv:true,back:false,hiq:true,grd:true,fx:false,mo:true,sm:45,br:35,sl:2,view:1};
 const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 let S={...D,...(LS('pcam.set')||{})};
+if((LS('pcam.ver')||0)<10){S.fx=false;LS('pcam.set',S);LS('pcam.ver',10)}
 let items=LS('pcam.items')||SEED,done=LS('pcam.done')||{},edits=LS('pcam.edits')||{},cur=LS('pcam.cur')||0,conn=LS('pcam.conn')||'';
 if(!Array.isArray(items)||!items.length)items=SEED;if(cur>=items.length)cur=0;
 const R=['w','mk','vis','fs','lh','sp','sm','br','sl'],C=['cd','pv','back','hiq','grd','fx','mo'];
@@ -324,7 +325,7 @@ function apply(){
   const a=y-lineH*.5,b=y+lineH*(S.vis-.5);
   const m='linear-gradient(to bottom,transparent '+(a-lineH*.9)+'px,rgba(0,0,0,.35) '+(a-lineH*.3)+'px,#000 '+a+'px,#000 '+b+'px,transparent '+(b+lineH*.8)+'px)';
   col.style.webkitMaskImage=m;col.style.maskImage=m;
-  prev.classList.toggle('mir',!S.back);$('grid').classList.toggle('on',S.grd);
+  prev.classList.toggle('mir',false);$('grid').classList.toggle('on',S.grd);
   prev.classList.toggle('mini',!S.pv);prev.classList.toggle('big',S.pv&&S.view===1);prev.classList.toggle('full',S.pv&&S.view===2);
   stage.classList.toggle('fullpv',S.pv&&S.view===2);
   cv.style.display=fxOn()?'block':'none';
@@ -354,7 +355,7 @@ function set(k,v){S[k]=v;save();apply()}
 
 /* ---------- beauty pipeline: camera -> WebGL -> canvas stream ---------- */
 let gl=null,prog=null,U={},cvStream=null,fxFail=false,qLv=0,curFps=0,sizeLock=false,drawTotal=0;
-const fxOn=()=>!fxFail;
+const fxOn=()=>S.fx&&!fxFail;
 const VS='attribute vec2 a;varying vec2 uv;void main(){uv=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
 const FS=`precision mediump float;uniform sampler2D t;uniform vec2 px;uniform vec4 cr;uniform float sm,br,rad,mx,lite;varying vec2 uv;
 vec3 T(vec2 p){p=clamp(p,0.,1.);if(mx>.5)p.x=1.-p.x;return texture2D(t,cr.xy+p*cr.zw).rgb;}
@@ -436,10 +437,10 @@ function loop(now){
   requestAnimationFrame(loop);
   if(!stream)return;
   now=now||performance.now();
-  if(vid.currentTime!==lastVT){lastVT=vid.currentTime;lastVTChange=now}
+  if(vid.currentTime!==lastVT){lastVT=vid.currentTime;lastVTChange=now;if(!fxOn()){fpsN++;drawTotal++;if(stats)stats.frame(now)}}
   else if(now-lastVTChange>700){lastVTChange=now;if(videoOK())vid.play().catch(()=>{});else if(!recording())startCam()}
   if(now-fpAt>=400){fpAt=now;fpCheck(now);if(vidDead(now)&&!recording()&&!camBusy&&now-vidAliveAt<1900){lg('picture frozen → play()');vid.play().catch(()=>{})}}
-  if(now-lastDraw>=31){lastDraw=now;if(drawFrame()){fpsN++;drawTotal++;if(stats)stats.frame(now)}}
+  if(fxOn()&&now-lastDraw>=31){lastDraw=now;if(drawFrame()){fpsN++;drawTotal++;if(stats)stats.frame(now)}}
   if(now-fpsT0>=2000){curFps=fpsN*1000/(now-fpsT0);fpsN=0;fpsT0=now;adapt()}
 }
 let fpsN=0,fpsT0=performance.now(),lowWins=0;
@@ -564,7 +565,7 @@ async function startRec(){
     if(vD)stats.frozenMs+=250;if(mD)stats.deadMicMs+=250;
     if(vD||mD){
       if(!stallSince){stallSince=now;lg('stall: '+(vD?'picture frozen ':'')+(mD?'mic silent':''));vid.play().catch(()=>{});resumeAudio()}
-      else if(now-stallSince>2500){stats.interrupted=vD&&mD?'camera+mic':(vD?'camera':'mic');lg('auto stop: '+stats.interrupted);
+      else if(now-stallSince>3500){stats.interrupted=vD&&mD?'camera+mic':(vD?'camera':'mic');lg('auto stop: '+stats.interrupted);
         stopRec();toast('iPhone이 '+(vD&&mD?'카메라·마이크':(vD?'카메라':'마이크'))+'를 멈췄어요. 지금까지 찍은 건 저장했어요. 녹화 버튼을 다시 누르면 새로 켜서 찍어요.',false,9000);return}
     }else stallSince=0;
     const s=(now-recStart)/1000,ch=$('recChip');
@@ -743,8 +744,9 @@ async function runDiag(){
   let n0=fpsN,tA=performance.now();const samples=[];
   for(let i=0;i<4;i++){await sleep(750);samples.push(curFps)}
   const fps1=Math.round(samples.reduce((a,b)=>a+b,0)/samples.length);
-  R.fps=fps1+'fps @'+cv.width+'×'+cv.height+(gpu?' · '+gpu:'')+(fxFail?' · 보정 꺼짐(WebGL 실패)':'');
-  if(fxFail){warns.push('이 기기에서 보정 화면을 만들 수 없어 원본으로 녹화돼요');dDone(el,'warn','보정 없이 원본으로 녹화돼요')}
+  R.fps=(S.fx?'':'[원본] ')+fps1+'fps @'+(S.fx?cv.width+'×'+cv.height:vid.videoWidth+'×'+vid.videoHeight)+(gpu?' · '+gpu:'')+(fxFail?' · 보정 꺼짐(WebGL 실패)':'');
+  if(!S.fx){dDone(el,'ok','안정 모드 — 카메라 원본 그대로 녹화 (보정 꺼짐)')}
+  else if(fxFail){warns.push('이 기기에서 보정 화면을 만들 수 없어 원본으로 녹화돼요');dDone(el,'warn','보정 없이 원본으로 녹화돼요')}
   else if(fps1>=26){dDone(el,'ok','최고 화질에서 '+fps1+'fps — 부드러워요')}
   else if(fps1>=20){qLv=Math.max(qBefore,1);warns.push('최고 화질에서 '+fps1+'fps라 보정을 가볍게 바꿨어요');dDone(el,'warn',fps1+'fps — 보정을 가볍게 바꿔서 부드럽게 맞췄어요')}
   else{qLv=2;issues.push('보정 화면이 '+fps1+'fps로 느려요 → 720p로 낮췄어요. 그래도 끊기면 피부 보정을 꺼 주세요');dDone(el,'bad',fps1+'fps — 720p로 낮췄어요')}
@@ -753,7 +755,7 @@ async function runDiag(){
   el=dStep('rec','녹화 기능');
   const type=pickType();R.type=type||'(기본)';
   if(!window.MediaRecorder){issues.push('이 iOS에서는 녹화가 안 돼요 → iOS를 최신으로 업데이트');dDone(el,'bad','녹화 기능 없음')}
-  else if(!cvStream&&!fxFail){warns.push('보정 화면을 녹화할 수 없어 원본으로 녹화돼요');dDone(el,'warn','원본 녹화만 가능')}
+  else if(S.fx&&!cvStream&&!fxFail){warns.push('보정 화면을 녹화할 수 없어 원본으로 녹화돼요');dDone(el,'warn','원본 녹화만 가능')}
   else dDone(el,'ok','지원됨 · '+(type||'기본 형식')+(('wakeLock' in navigator)?' · 화면 꺼짐 방지 ✓':' · 화면 꺼짐 방지 ✗'));
   if(!('wakeLock' in navigator))warns.push('화면 꺼짐 방지가 안 돼요 → 설정 → 디스플레이 → 자동 잠금 ‘안 함’으로');
   /* 6 test recording */
@@ -793,7 +795,7 @@ async function runDiag(){
   const V=$('dVerdict');V.className='on '+(issues.length?'bad':'ok');
   $('dVH').textContent=issues.length?'확인이 필요해요':(warns.length?'촬영 가능해요 (참고 사항 있음)':'촬영 준비 완료 ✓');
   $('dVP').textContent=issues.length?issues.join(' / '):(warns.length?warns.join(' / '):'카메라 · 소리 · 보정 · 녹화 모두 정상이에요. 바로 찍으셔도 돼요.');
-  diagReport=['[프롬프터 자가진단 v9] '+new Date().toLocaleString('ko-KR'),
+  diagReport=['[프롬프터 자가진단 v10] '+new Date().toLocaleString('ko-KR'),
     '기기: '+R.device,'카메라: '+(R.cam||'-'),'마이크: '+(R.mic||'-'),'보정: '+(R.fps||'-')+' → '+R.q,'녹화형식: '+R.type,'테스트: '+(R.test||'-'),
     '설정: 보정'+(S.fx?'켬':'끔')+' 매끈'+S.sm+' 밝기'+S.br+' 갸름'+S.sl+'% 1080p'+(S.hiq?'켬':'끔')+' 미러저장'+(S.mo?'켬':'끔'),
     '문제: '+(issues.join(' / ')||'없음'),'참고: '+(warns.join(' / ')||'없음'),'UA: '+ua,'--- 기록 ---'].concat(LOG.slice(-30)).join('\n');
