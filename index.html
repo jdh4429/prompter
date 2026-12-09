@@ -63,6 +63,12 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #recChip.warn{background:rgba(255,149,0,.95)}
 @keyframes bl{50%{opacity:.25}}
 #bView{position:absolute;right:12px;top:calc(var(--st) + 8px);z-index:4;width:40px;min-height:40px;height:40px;padding:0;border-radius:20px;background:var(--glass);display:grid;place-items:center}
+/* mic chip: which microphone the next take will use (information only) */
+#micChip{left:12px;top:calc(var(--st) + 8px);min-height:30px;max-width:62vw;color:#c9c9cf;display:none;overflow:hidden}
+#micChip.on{display:flex}
+#micChip.ext{color:#fff}#micChip.ext::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--grn)}
+#recChip.on~#micChip{top:calc(var(--st) + 44px)}
+select{flex:none;max-width:58%;min-height:38px;background:#111114;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;font-size:16px}
 #toast{position:absolute;left:50%;top:calc(var(--st) + 52px);transform:translateX(-50%);z-index:6;max-width:calc(100% - 24px);padding:10px 14px;border-radius:14px;background:rgba(255,59,48,.94);color:#fff;font-size:13px;line-height:1.35;text-align:center;display:none}
 #toast.on{display:block}#toast.ok{background:rgba(52,199,89,.94)}
 #count{position:absolute;inset:0;z-index:5;display:none;place-items:center;font-size:min(46vw,260px);font-weight:800;color:#fff;text-shadow:0 0 40px rgba(255,59,48,.8);pointer-events:none}
@@ -174,6 +180,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:30px}
     <div id="pmsg">카메라 준비 중…</div>
   </div>
   <div id="recChip" class="chip">00:00</div>
+  <button id="micChip" class="chip" aria-label="마이크 설정 열기"></button>
   <button id="bView" aria-label="미리보기 크기 바꾸기"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M4 9h16M10 3v18"/></svg></button>
   <div id="toast"></div>
   <div id="count"></div>
@@ -213,6 +220,11 @@ input[type=range]{width:100%;accent-color:var(--yel);height:30px}
     <label class="sw"><span>구도 격자</span><input type="checkbox" id="grd"></label>
     <label class="sw"><span>내 모습 미리보기</span><input type="checkbox" id="pv"></label>
     <label class="sw"><span>후면 카메라</span><input type="checkbox" id="back"></label>
+  </div>
+  <div class="card" id="micCard"><h2>마이크</h2>
+    <div style="font-size:15px">녹음할 마이크 · <b id="micS" style="font-weight:600;color:var(--grn)"></b></div>
+    <select id="micSel" aria-label="녹음할 마이크 고르기" style="width:100%;max-width:none;margin-top:8px;min-height:44px"></select>
+    <p class="small" style="margin-bottom:0">DJI 같은 외장 마이크 수신기를 iPhone에 꽂으면 자동으로 그 마이크로 녹음해요. 촬영 화면 왼쪽 위에 초록 점과 마이크 이름이 보이면 연결된 거예요.</p>
   </div>
   <div class="card"><h2>새 대본 묶음 불러오기</h2>
     <p class="small">시트에서 [번호 · 제목 · 대본] 칸을 함께 복사해 붙여넣으면 목록이 바뀌어요.</p>
@@ -274,9 +286,9 @@ function parseTSV(s){
 function toItems(s){return parseTSV(s).filter(r=>/^\s*\d+\s*$/.test(r[0]||'')&&(r[2]||'').trim()).map(r=>({no:r[0].trim(),title:(r[1]||'').replace(/\s*\n\s*/g,' ').trim(),body:(r[2]||'').trim(),ref:(r[3]||'').trim()}))}
 
 /* ---------- state ---------- */
-const VER='v13';
+const VER='v14';
 const SEED=JSON.parse($('seed').textContent);
-const D={w:62,mk:12,vis:3,fs:30,lh:1.4,sp:30,cd:true,pv:true,back:false,hiq:true,grd:true,view:1,look:true};
+const D={w:62,mk:12,vis:3,fs:30,lh:1.4,sp:30,cd:true,pv:true,back:false,hiq:true,grd:true,view:1,look:true,mic:'auto'};
 const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 let S={...D,...(LS('pcam.set')||{})};
 let items=LS('pcam.items')||SEED,done=LS('pcam.done')||{},edits=LS('pcam.edits')||{},cur=LS('pcam.cur')||0,conn=LS('pcam.conn')||'';
@@ -364,30 +376,86 @@ let stream=null,camBusy=null,frames=0;
 const trackOK=t=>!!(t&&t.readyState==='live'&&!t.muted&&t.enabled);
 const camOK=()=>!!stream&&trackOK(stream.getVideoTracks()[0])&&trackOK(stream.getAudioTracks()[0]);
 function camMsg(m){if(m){pmsg.textContent=m;pmsg.hidden=false}else pmsg.hidden=true}
-function stopCam(){if(stream){for(const t of stream.getTracks()){try{t.stop()}catch(e){}}stream=null}try{vid.srcObject=null}catch(e){}}
+function stopCam(){if(stream){for(const t of stream.getTracks()){try{t.stop()}catch(e){}}stream=null}try{vid.srcObject=null}catch(e){}micUI()}
 function startCam(){if(!camBusy)camBusy=_startCam().finally(()=>camBusy=null);return camBusy}
+/* microphone: a plugged-in mic (DJI receiver etc.) is chosen in the getUserMedia request itself —
+   nothing is added between the mic and the recorder. Built-in only → exactly the old request (audio:true). */
+let mics=[],micNow={label:'',ext:false};
+const MIC_BT=/airpods|beats|buds|bluetooth|블루투스|galaxy|hands-?free/i,MIC_IN=/iphone|ipad|내장|built-?in|^default|^기본|macbook|internal/i;
+function micRank(m){const l=(m&&m.label)||'';if(!l||MIC_BT.test(l))return 0;if(MIC_IN.test(l))return 1;return /dji|mic|rx|wireless|무선|usb|rode|hollyland|lark|boya|saramonic|shure|sennheiser/i.test(l)?3:2}
+async function listMics(){try{const d=await navigator.mediaDevices.enumerateDevices();mics=d.filter(x=>x.kind==='audioinput'&&x.deviceId&&x.deviceId!=='default'&&x.deviceId!=='communications'&&x.label)}catch(e){mics=[]}return mics}
+function wantMic(){                 /* → device to ask for, or null = iPhone's own default (old behaviour) */
+  if(S.mic&&S.mic!=='auto'){const m=mics.find(x=>x.label===S.mic);if(m)return m}
+  let best=null;for(const m of mics){const r=micRank(m);if(r>=2&&(!best||r>micRank(best)))best=m}
+  return best;
+}
+const micCons=m=>m?{deviceId:{exact:m.deviceId}}:true;
+function sameMic(t,m){if(!t||!m)return false;const s=t.getSettings?t.getSettings():{};return (!!s.deviceId&&s.deviceId===m.deviceId)||(!!t.label&&t.label===m.label)}
+const micShort=l=>l.length>22?l.slice(0,21)+'…':l;
+function micDesc(t){if(!t)return '-';const s=t.getSettings?t.getSettings():{};
+  return (t.label||'?')+(micRank({label:t.label})>=2?' (외장)':'')+' · '+(s.sampleRate?Math.round(s.sampleRate/100)/10+'kHz':'?kHz')+' · '+(s.channelCount||'?')+'ch · 잡음처리 '+(s.echoCancellation===false?'끔':'켬')+' · 목록: '+(mics.map(m=>m.label).join(', ')||'-')}
+function micUI(){
+  const sel=$('micSel');if(!sel)return;sel.textContent='';
+  const add=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;sel.appendChild(o)};
+  add('auto','자동 · 외장 마이크 우선');
+  for(const m of mics)add(m.label,m.label+(micRank(m)>=2?' (외장)':''));
+  if(S.mic&&S.mic!=='auto'&&!mics.some(m=>m.label===S.mic))add(S.mic,S.mic+' (연결 안 됨)');
+  sel.value=S.mic||'auto';
+  const mS=$('micS');mS.textContent=stream&&micNow.label?'지금 '+micNow.label+(micNow.ext?' ✓':''):'카메라가 켜지면 보여요';mS.style.color=micNow.ext&&stream?'var(--grn)':'var(--mut)';
+  const c=$('micChip');c.textContent='🎙 '+micShort(micNow.label||'');c.classList.toggle('on',!!(stream&&micNow.label));c.classList.toggle('ext',!!micNow.ext);
+}
+async function getCam(fm,aud){
+  const V=[{facingMode:fm,width:{ideal:S.hiq?1920:1280},height:{ideal:S.hiq?1080:720},frameRate:{ideal:30}},{facingMode:fm},true];
+  let err=null;
+  for(const a of aud===true?[true]:[aud,true])for(const v of V){try{return await navigator.mediaDevices.getUserMedia({video:v,audio:a})}catch(e){err=e;lg('getUserMedia 실패: '+e.name+(a===true?'':' (마이크 지정)'));if(a!==true)break}}
+  throw err||new Error('?');
+}
 async function _startCam(){
   lg('camera start');stopCam();
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camMsg('이 브라우저에서는 카메라를 쓸 수 없어요. Safari로 열어 주세요.');return false}
   camMsg('카메라 준비 중…');
   const fm=S.back?'environment':'user';
-  const tries=[{video:{facingMode:fm,width:{ideal:S.hiq?1920:1280},height:{ideal:S.hiq?1080:720},frameRate:{ideal:30}},audio:true},{video:{facingMode:fm},audio:true},{video:true,audio:true}];
   let st=null,err=null;
-  for(const c of tries){try{st=await navigator.mediaDevices.getUserMedia(c);break}catch(e){err=e;lg('getUserMedia 실패: '+e.name)}}
+  if(!mics.length)await listMics();          /* before the first permission the list is empty → old request */
+  const w0=wantMic();
+  try{st=await getCam(fm,micCons(w0))}catch(e){err=e}
+  if(st){                                  /* labels are readable now: is the mic we got the one we want? */
+    await listMics();const w=wantMic(),a=st.getAudioTracks()[0];
+    if(w&&a&&!sameMic(a,w)&&!(w0&&w0.deviceId===w.deviceId)){lg('mic switch: '+(a.label||'?')+' → '+w.label);for(const t of st.getTracks()){try{t.stop()}catch(e){}}st=null;
+      try{st=await getCam(fm,micCons(w))}catch(e){err=e}}
+  }
   if(!st){camMsg(err&&err.name==='NotAllowedError'?'카메라·마이크 권한이 필요해요.\n설정 → 앱 → Safari → 카메라·마이크 ‘허용’ 후 여기를 눌러 주세요.':'카메라를 켜지 못했어요 ('+(err?err.name:'?')+').\n여기를 눌러 다시 시도');return false}
   stream=st;
   for(const t of st.getTracks()){
     t.addEventListener('mute',()=>{if(stream!==st)return;lg(t.kind+' mute');if(recording()&&stats){stats.mutes++;toast('iPhone이 '+(t.kind==='video'?'카메라':'마이크')+'를 잠깐 멈췄어요. 녹화는 계속돼요.',false,5000)}});
     t.addEventListener('unmute',()=>{if(stream===st)lg(t.kind+' unmute')});
     t.addEventListener('ended',()=>{if(stream!==st)return;lg(t.kind+' ended');
-      if(recording()){if(stats)stats.ended=t.kind;stopRec();toast('iPhone이 촬영을 끊었어요. 지금까지 찍은 부분은 저장했어요.',false,8000)}
+      if(recording()){if(stats)stats.ended=t.kind;stopRec();toast(t.kind==='audio'&&micNow.ext?'외장 마이크 연결이 끊겨서 녹화를 멈췄어요. 지금까지 찍은 부분은 저장했어요.':'iPhone이 촬영을 끊었어요. 지금까지 찍은 부분은 저장했어요.',false,8000)}
       else if(!$('out').classList.contains('open'))camMsg('카메라가 꺼졌어요.\n여기를 눌러 다시 켜기')});
   }
   vid.srcObject=st;try{await vid.play()}catch(e){lg('preview play: '+e.name)}
   camMsg('');
   const vt=st.getVideoTracks()[0],g=vt&&vt.getSettings?vt.getSettings():{};
   lg('camera ready '+(g.width||'?')+'x'+(g.height||'?')+' audio:'+st.getAudioTracks().length);
+  const at=st.getAudioTracks()[0];micNow={label:at?at.label||'마이크':'',ext:!!at&&micRank({label:at.label})>=2};
+  lg('mic: '+micDesc(at));micUI();
+  {const w=wantMic();if(w&&at&&!sameMic(at,w))toast('🎙 '+micShort(w.label)+' 연결 실패 · '+(micNow.label||'iPhone 마이크')+'로 녹음해요',false,6000)}
   return true;
+}
+/* plugging / unplugging the mic while the camera is on: switch before the next take (never during one) */
+let devT=null;
+if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener)navigator.mediaDevices.addEventListener('devicechange',()=>{clearTimeout(devT);devT=setTimeout(devChanged,800)});
+async function devChanged(){
+  const before=mics.map(m=>m.label).join('|');await listMics();const after=mics.map(m=>m.label).join('|');
+  if(before===after)return;
+  lg('devicechange mics: '+(after||'-'));micUI();
+  if(recording()){toast('마이크 연결이 바뀌었어요. 소리가 이상하면 정지하고 다시 찍어 주세요.',false,7000);return}
+  if($('out').classList.contains('open')||diagRunning||camBusy||starting||!stream)return;
+  const w=wantMic(),a=stream.getAudioTracks()[0];
+  if((w&&!sameMic(a,w))||(!w&&micNow.ext)||(a&&a.readyState!=='live')){
+    await startCam();
+    if(stream)toast(micNow.ext?'🎙 외장 마이크로 녹음해요 · '+micShort(micNow.label):'🎙 외장 마이크가 빠져서 '+(micNow.label||'iPhone 마이크')+'로 바꿨어요',micNow.ext,4500);
+  }
 }
 pmsg.addEventListener('click',e=>{e.stopPropagation();startCam()});
 /* passive frame counter (information only — never controls the recording) */
@@ -476,7 +544,7 @@ async function startRec(){
     r.onstop=()=>{lg('recorder stop, chunks:'+chunks.length);finish()};
     r.onerror=e=>{lg('recorder error: '+(e.error&&e.error.name||'?'));toast('녹화 중 오류가 났어요. 지금까지 찍은 부분을 저장해요.',false,6000);stopRec()};
     try{r.start(1000)}catch(e){lg('start 실패: '+e.name);toast('녹화를 시작하지 못했어요 ('+e.name+')',false,6000);return}
-    rec=r;recStart=performance.now();stats={f0:frames,mutes:0,ended:'',sec:0,fps:0};
+    rec=r;recStart=performance.now();stats={f0:frames,mutes:0,ended:'',sec:0,fps:0,mic:micNow.label,micExt:micNow.ext};
     lg('recording start '+outType);
     $('bRec').classList.add('on');$('recChip').classList.add('on');$('recChip').textContent='00:00';
     recT=setInterval(()=>{const s=(performance.now()-recStart)/1000;$('recChip').textContent=fmtT(s);if(s>=MAX_SEC){toast('10분이 넘어서 자동으로 멈췄어요',true);stopRec()}},250);
@@ -527,7 +595,8 @@ function renderChecks(v){
     list.push(chk.frozen?['화면이 '+fmtT(chk.stopAt)+'에서 멈춤','bad']:['화면 끝까지 정상','ok']);
     list.push(chk.hasAudio?['소리 있음','ok']:['소리 없음','bad']);
   }
-  if(st.ended)list.push(['iPhone이 중간에 촬영을 끊음','bad']);
+  if(st.mic)list.push(['🎙 '+micShort(st.mic),st.micExt?'ok':'']);
+  if(st.ended)list.push([st.ended==='audio'&&st.micExt?'외장 마이크가 빠져서 멈춤':'iPhone이 중간에 촬영을 끊음','bad']);
   else if(st.mutes)list.push(['중간에 '+st.mutes+'번 잠깐 멈춤','bad']);
   const c=$('checks');c.textContent='';
   for(const [t,k] of list){const s=document.createElement('span');if(k)s.className=k;s.textContent=t;c.appendChild(s)}
@@ -752,7 +821,7 @@ $('bRec').addEventListener('click',e=>{e.stopPropagation();
   if(!camOK())startCam();
   countdown(()=>{startRec()})});
 let dy=null,mv=0;
-stage.addEventListener('pointerdown',e=>{if(e.target.closest('#dock,#bView,#pmsg'))return;dy=e.clientY;mv=0});
+stage.addEventListener('pointerdown',e=>{if(e.target.closest('#dock,#bView,#pmsg,#micChip'))return;dy=e.clientY;mv=0});
 stage.addEventListener('pointermove',e=>{if(dy===null)return;const d=dy-e.clientY;dy=e.clientY;mv+=Math.abs(d);if(mv>8){pos+=d;draw()}});
 stage.addEventListener('pointerup',()=>{if(dy===null)return;dy=null;if(mv<=8){if(recording()){playing?stop():play()}else toggleScroll();showDock()}});
 stage.addEventListener('pointercancel',()=>dy=null);
@@ -761,8 +830,9 @@ const cb=(id,f)=>$(id).addEventListener('click',e=>{e.stopPropagation();f();show
 cb('bPlay',toggleScroll);cb('bTop',()=>{stop();pos=0;draw()});
 cb('bSlow',()=>set('sp',Math.max(5,S.sp-5)));cb('bFast',()=>set('sp',Math.min(200,S.sp+5)));
 cb('iPrev',()=>go(cur-1));cb('iNext',()=>go(cur+1));
-cb('bSet',()=>{if(recording())return;stop();$('src').value=bodyOf(item());renderList();connStat();$('sheet').classList.add('open');$('sheet').scrollTop=0});
+cb('bSet',()=>{if(recording())return;stop();$('src').value=bodyOf(item());renderList();connStat();micUI();$('sheet').classList.add('open');$('sheet').scrollTop=0});
 $('bDone').addEventListener('click',()=>{$('sheet').classList.remove('open');render()});
+$('micChip').addEventListener('click',e=>{e.stopPropagation();if(recording())return;$('bSet').click();setTimeout(()=>$('micCard').scrollIntoView({block:'center'}),60)});
 
 /* ---------- settings ---------- */
 const src=$('src');
@@ -778,6 +848,7 @@ function connStat(){$('conn').value=conn;$('connS').textContent=conn?'✓ 연결
 $('conn').addEventListener('input',e=>{const v=e.target.value.trim();conn=/^https:\/\/script\.google\.com\/.+#.+/.test(v)?v:'';LS('pcam.conn',conn);connStat();if(v&&!conn)$('connS').textContent='코드 형식이 맞지 않아요. 받은 코드를 그대로 붙여넣어 주세요.'});
 for(const k of R)$(k).addEventListener('input',e=>set(k,+e.target.value));
 for(const k of C)$(k).addEventListener('change',e=>{set(k,e.target.checked);if((k==='back'||k==='hiq')&&!recording())startCam()});
+$('micSel').addEventListener('change',async e=>{set('mic',e.target.value);lg('mic setting: '+S.mic);if(recording())return;await startCam();micUI()});
 
 /* ---------- self diagnosis ---------- */
 let diagRunning=false,diagReport='',diagUrl='';
@@ -800,7 +871,10 @@ async function runDiag(){
   const vt=stream&&stream.getVideoTracks()[0],at=stream&&stream.getAudioTracks()[0];
   if(!vt||!at){issues.push('카메라나 마이크를 켤 수 없어요 → 설정 → 앱 → Safari → 카메라·마이크 허용');dDone(el,'bad','켜지 못했어요')}
   else{const g=vt.getSettings?vt.getSettings():{};Rr.cam=(g.width||vid.videoWidth)+'×'+(g.height||vid.videoHeight)+' · '+Math.round(g.frameRate||0)+'fps · 영상 '+(trackOK(vt)?'정상':'멈춤')+' · 마이크 '+(trackOK(at)?'정상':'멈춤');
-    if(!trackOK(vt)||!trackOK(at)){issues.push('iPhone이 카메라/마이크를 멈춰 둔 상태예요 → 다른 앱의 통화·녹음을 끄고 다시 진단');dDone(el,'bad',Rr.cam)}else dDone(el,'ok',Rr.cam)}
+    await listMics();Rr.mic=micDesc(at);Rr.cam+=' · 🎙 '+(at.label||'?');
+    const extThere=mics.some(m=>micRank(m)>=2),extUsed=micRank({label:at.label})>=2;
+    if(extThere&&!extUsed&&(S.mic||'auto')==='auto')issues.push('외장 마이크가 꽂혀 있는데 '+(at.label||'iPhone 마이크')+'로 녹음되고 있어요 → 설정 → 마이크에서 직접 골라 주세요');
+    if(!trackOK(vt)||!trackOK(at)){issues.push('iPhone이 카메라/마이크를 멈춰 둔 상태예요 → 다른 앱의 통화·녹음을 끄고 다시 진단');dDone(el,'bad',Rr.cam)}else dDone(el,extThere&&!extUsed?'warn':'ok',Rr.cam)}
   el=dStep('녹화 기능');
   const type=pickType();Rr.type=type||'(기본)';
   if(!window.MediaRecorder){issues.push('이 iOS에서는 녹화가 안 돼요 → iOS 업데이트 필요');dDone(el,'bad','녹화 기능 없음')}
@@ -833,7 +907,7 @@ async function runDiag(){
   const V=$('dVerdict');V.className='on '+(issues.length?'bad':'ok');
   $('dVH').textContent=issues.length?'확인이 필요해요':'촬영 준비 완료 ✓';
   $('dVP').textContent=issues.length?issues.join(' / '):'카메라 · 마이크 · 녹화 모두 정상이에요. 아래 테스트 영상을 재생해서 화면과 소리를 확인해 보세요.';
-  diagReport=['[프롬프터 자가진단 '+VER+'] '+new Date().toLocaleString('ko-KR'),'기기: '+Rr.device,'카메라: '+(Rr.cam||'-'),'녹화형식: '+Rr.type,'테스트: '+(Rr.test||'-'),
+  diagReport=['[프롬프터 자가진단 '+VER+'] '+new Date().toLocaleString('ko-KR'),'기기: '+Rr.device,'카메라: '+(Rr.cam||'-'),'마이크: '+(Rr.mic||'-'),'녹화형식: '+Rr.type,'테스트: '+(Rr.test||'-'),
     '문제: '+(issues.join(' / ')||'없음'),'UA: '+ua,'--- 기록 ---'].concat(LOG.slice(-40)).join('\n');
   $('dRep').value=diagReport;$('dActs').style.display='';$('diag').scrollTop=0;
   diagRunning=false;
