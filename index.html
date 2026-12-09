@@ -41,6 +41,10 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #prev.full{inset:0;width:auto;max-width:none;border-radius:0;box-shadow:none;aspect-ratio:auto;z-index:0;pointer-events:none}
 #prev video,#prev canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 #prev.mir video{transform:scaleX(-1)}
+/* look A preview: display only — the recorder still gets the untouched camera stream */
+#tint{position:absolute;inset:0;pointer-events:none;background:rgb(234,235,246);mix-blend-mode:multiply;display:none}
+#prev.look video{filter:brightness(1.239) contrast(1.014) saturate(1.056)}
+#prev.look #tint{display:block}
 #cv{z-index:1}
 #grid{position:absolute;inset:0;pointer-events:none;display:none;z-index:2}
 #grid.on{display:block}#prev.mini #grid,#prev.mini #mic{display:none}
@@ -127,6 +131,9 @@ input[type=range]{width:100%;accent-color:var(--yel);height:30px}
 .pri{background:#fff!important;color:#000!important}
 .go{background:var(--grn)!important;color:#fff!important}
 .up{background:#1a73e8!important}
+.grd{background:linear-gradient(135deg,#ff9f6b,#ff5e8a)!important;color:#fff!important}
+.grd:disabled{opacity:.6}
+.shead h1 small{font-size:12px;color:var(--mut);font-weight:500;margin-left:6px}
 .warnb{background:#3a1f1d!important;color:#ffb3ad!important}
 .full{grid-column:1/-1}
 #busy{position:fixed;inset:0;z-index:40;display:none;place-items:center;background:rgba(0,0,0,.75);font-size:15px;color:#fff}
@@ -162,6 +169,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:30px}
   <div id="mark"></div>
   <div id="prev" class="mir">
     <video id="vid" playsinline muted autoplay></video>
+    <div id="tint"></div>
     <div id="grid" class="on"><svg viewBox="0 0 90 160" preserveAspectRatio="none"><g stroke="rgba(255,255,255,.4)" stroke-width=".3" fill="none"><line x1="30" y1="0" x2="30" y2="160"/><line x1="60" y1="0" x2="60" y2="160"/><line x1="0" y1="53.3" x2="90" y2="53.3"/><line x1="0" y1="106.7" x2="90" y2="106.7"/></g><g stroke="rgba(255,214,10,.85)" stroke-width=".4" fill="none"><line x1="45" y1="0" x2="45" y2="160" stroke-dasharray="2 2"/><ellipse cx="45" cy="52" rx="17" ry="23"/></g></svg></div>
     <div id="pmsg">카메라 준비 중…</div>
   </div>
@@ -184,7 +192,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:30px}
 </div>
 
 <div id="sheet" class="sheet">
-  <div class="shead"><h1>대본 · 설정</h1><button id="bDone">완료</button></div>
+  <div class="shead"><h1>대본 · 설정<small id="verS"></small></h1><button id="bDone">완료</button></div>
   <div class="card"><h2>iPhone 점검</h2><p class="small">촬영 전에 한 번 돌려 보세요. 20초 테스트 녹화로 화면이 끝까지 찍히는지 확인해요. 약 25초 걸려요.</p><button class="ghost" id="bDiag" style="background:var(--yel);color:#000;font-weight:700">자가진단 시작</button></div>
   <div class="card"><h2>대본 목록 · 눌러서 고르기</h2><div class="list" id="list"></div></div>
   <div class="card"><h2>지금 대본 고치기</h2><textarea id="src" placeholder="대본을 붙여넣으세요"></textarea><button class="ghost" id="bRevert">원래 대본으로 되돌리기</button></div>
@@ -201,6 +209,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:30px}
   <div class="card"><h2>촬영</h2>
     <label class="sw"><span>고화질 1080p</span><input type="checkbox" id="hiq"></label>
     <label class="sw"><span>3초 카운트다운</span><input type="checkbox" id="cd"></label>
+    <label class="sw"><span>색감 보정 · 화사 내추럴<small>찍을 때 화면에 미리 보여줘요. 파일은 결과 화면 ‘색감 보정본 만들기’로 만들어요.</small></span><input type="checkbox" id="look"></label>
     <label class="sw"><span>구도 격자</span><input type="checkbox" id="grd"></label>
     <label class="sw"><span>내 모습 미리보기</span><input type="checkbox" id="pv"></label>
     <label class="sw"><span>후면 카메라</span><input type="checkbox" id="back"></label>
@@ -223,6 +232,7 @@ input[type=range]{width:100%;accent-color:var(--yel);height:30px}
   <div id="ostat"></div>
   <div id="prog"><i></i></div>
   <div class="btns">
+    <button class="grd full" id="bGrade">✨ 색감 보정본 만들기</button>
     <button class="pri full" id="bShare">저장 / 공유</button>
     <button class="up full" id="bUp">원본소스에 올리기</button>
     <button id="bClose">다시 찍기</button>
@@ -264,14 +274,14 @@ function parseTSV(s){
 function toItems(s){return parseTSV(s).filter(r=>/^\s*\d+\s*$/.test(r[0]||'')&&(r[2]||'').trim()).map(r=>({no:r[0].trim(),title:(r[1]||'').replace(/\s*\n\s*/g,' ').trim(),body:(r[2]||'').trim(),ref:(r[3]||'').trim()}))}
 
 /* ---------- state ---------- */
-const VER='v12';
+const VER='v13';
 const SEED=JSON.parse($('seed').textContent);
-const D={w:62,mk:12,vis:3,fs:30,lh:1.4,sp:30,cd:true,pv:true,back:false,hiq:true,grd:true,view:1};
+const D={w:62,mk:12,vis:3,fs:30,lh:1.4,sp:30,cd:true,pv:true,back:false,hiq:true,grd:true,view:1,look:true};
 const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 let S={...D,...(LS('pcam.set')||{})};
 let items=LS('pcam.items')||SEED,done=LS('pcam.done')||{},edits=LS('pcam.edits')||{},cur=LS('pcam.cur')||0,conn=LS('pcam.conn')||'';
 if(!Array.isArray(items)||!items.length)items=SEED;if(cur>=items.length)cur=0;
-const R=['w','mk','vis','fs','lh','sp'],C=['cd','pv','back','hiq','grd'];
+const R=['w','mk','vis','fs','lh','sp'],C=['cd','pv','back','hiq','grd','look'];
 const F={w:v=>v+'%',mk:v=>v+'%',vis:v=>v+'줄',fs:v=>v+'px',lh:v=>(+v).toFixed(2),sp:v=>v};
 const stage=$('stage'),col=$('col'),txt=$('txt'),mark=$('mark'),dock=$('dock'),vid=$('vid'),prev=$('prev'),pmsg=$('pmsg');
 let pos=0,playing=false,last=0,cdT=null,rec=null,chunks=[],recStart=0,recT=null,wake=null,hideT=null;
@@ -323,7 +333,7 @@ function apply(){
   const a=y-lineH*.5,b=y+lineH*(S.vis-.5);
   const m='linear-gradient(to bottom,transparent '+(a-lineH*.9)+'px,rgba(0,0,0,.35) '+(a-lineH*.3)+'px,#000 '+a+'px,#000 '+b+'px,transparent '+(b+lineH*.8)+'px)';
   col.style.webkitMaskImage=m;col.style.maskImage=m;
-  $('grid').classList.toggle('on',S.grd);
+  $('grid').classList.toggle('on',S.grd);prev.classList.toggle('look',!!S.look);
   prev.classList.toggle('mini',!S.pv);prev.classList.toggle('big',S.pv&&S.view===1);prev.classList.toggle('full',S.pv&&S.view===2);
   stage.classList.toggle('fullpv',S.pv&&S.view===2);
   $('spd').textContent=S.sp;
@@ -499,11 +509,11 @@ function finish(){
   const v=$('outVid');v.src=outUrl;$('bDl').href=outUrl;$('bDl').download=outName;
   $('ostat').textContent='끝까지 한 번 재생해서 확인한 뒤 저장하세요.';$('prog').classList.remove('on');$('prog').firstElementChild.style.width='0';
   $('bUp').style.display=conn?'':'none';$('bUp').disabled=false;$('bUp').textContent='원본소스에 올리기';
-  resetConfirm();
+  resetConfirm();gradeReset();
   $('bNext').textContent=cur<items.length-1?'다음 대본 ▶':'마지막 대본 완료';
   chk=null;renderChecks(v);v.onloadedmetadata=()=>renderChecks(v);
   $('out').classList.add('open');
-  const mine=outBlob;mp4Check(mine).then(r=>{if(outBlob!==mine)return;chk=r;lg('check '+(r.known?'frames:'+r.vFrames+' v:'+r.vEnd.toFixed(1)+' a:'+r.aEnd.toFixed(1)+' hold:'+r.hold.toFixed(1)+' fix:'+r.patched:'unknown format'));if(r.known&&r.patched){outBlob=r.blob;URL.revokeObjectURL(outUrl);outUrl=URL.createObjectURL(outBlob);v.src=outUrl;$('bDl').href=outUrl}renderChecks(v);if(r.known&&r.frozen)$('ostat').textContent='이 영상은 화면이 중간에 멈췄어요. 다시 찍어 주세요.'}).catch(e=>{lg('check 실패: '+e.message);chk={known:false};renderChecks(v)});
+  const mine=outBlob;chkP=mp4Check(mine).then(r=>{if(outBlob!==mine)return;chk=r;lg('check '+(r.known?'frames:'+r.vFrames+' v:'+r.vEnd.toFixed(1)+' a:'+r.aEnd.toFixed(1)+' hold:'+r.hold.toFixed(1)+' fix:'+r.patched:'unknown format'));if(r.known&&r.patched){outBlob=r.blob;URL.revokeObjectURL(outUrl);outUrl=URL.createObjectURL(outBlob);v.src=outUrl;$('bDl').href=outUrl}renderChecks(v);if(r.known&&r.frozen)$('ostat').textContent='이 영상은 화면이 중간에 멈췄어요. 다시 찍어 주세요.'}).catch(e=>{lg('check 실패: '+e.message);chk={known:false};renderChecks(v)});
 }
 function renderChecks(v){
   if(!outBlob)return;
@@ -526,7 +536,178 @@ function renderChecks(v){
 let confirmT=null;
 function resetConfirm(){clearTimeout(confirmT);$('bClose').textContent='다시 찍기';$('bClose').classList.remove('warnb');$('bNext').classList.remove('warnb');$('bNext').classList.add('go');$('bNext').dataset.c='';$('bClose').dataset.c=''}
 function armConfirm(el,msg){el.dataset.c='1';el.textContent=msg;el.classList.add('warnb');el.classList.remove('go');clearTimeout(confirmT);confirmT=setTimeout(resetConfirm,3500)}
-function closeOut(){$('out').classList.remove('open');const v=$('outVid');try{v.pause()}catch(e){}v.removeAttribute('src');try{v.load()}catch(e){}resetConfirm();startCam()}
+function closeOut(){gradeReset();$('out').classList.remove('open');const v=$('outVid');try{v.pause()}catch(e){}v.removeAttribute('src');try{v.load()}catch(e){}resetConfirm();startCam()}
+
+/* ---------- color look A: made AFTER recording, from the saved file (never touches the recorder) ----------
+   file → fmp4Read (demux) → VideoDecoder → WebGL LUT (look-a.png = ffmpeg grade baked into a 36³ cube)
+        → VideoEncoder(H.264) → mp4-muxer; audio samples are copied as-is (no re-encode). */
+const LIB={mux:'https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js'};
+const libP={};
+function lib(u){return libP[u]||(libP[u]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{delete libP[u];s.remove();no(new Error('보정 도구를 받지 못했어요(인터넷 연결 확인)'))};document.head.appendChild(s)}))}
+let lutP=null;
+function lutData(){return lutP||(lutP=new Promise((ok,no)=>{const im=new Image();
+  im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.drawImage(im,0,0);
+    const h=x.getImageData(0,0,c.width,c.height).data,N=Math.round(Math.cbrt(c.width*c.height)),s=new Uint8Array(N*N*N*4);
+    for(let b=0;b<N;b++)for(let g=0;g<N;g++)for(let r=0;r<N;r++){const i=(r+g*N+b*N*N)*4,o=(g*N*N+b*N+r)*4;s[o]=h[i];s[o+1]=h[i+1];s[o+2]=h[i+2];s[o+3]=255}
+    ok({N,s})};
+  im.onerror=()=>{lutP=null;no(new Error('색감 파일을 읽지 못했어요'))};im.src='look-a.png?'+VER}))}
+function makeGL(W,H,L){
+  const c=document.createElement('canvas');c.width=W;c.height=H;
+  const gl=c.getContext('webgl',{preserveDrawingBuffer:true,premultipliedAlpha:false,antialias:false,alpha:false});
+  if(!gl)throw new Error('그래픽(WebGL)을 쓸 수 없어요');
+  const sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error('shader: '+gl.getShaderInfoLog(o));return o};
+  const p=gl.createProgram();
+  gl.attachShader(p,sh(gl.VERTEX_SHADER,'attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0.,1.);}'));
+  gl.attachShader(p,sh(gl.FRAGMENT_SHADER,'precision highp float;varying vec2 v;uniform sampler2D I;uniform sampler2D L;const float N='+L.N+'.0;'+
+    'void main(){vec3 c=clamp(texture2D(I,v).rgb,0.,1.);float b=c.b*(N-1.);float b0=floor(b);float b1=min(b0+1.,N-1.);'+
+    'float x=c.r*(N-1.)+.5;float y=(c.g*(N-1.)+.5)/N;'+
+    'vec3 p=texture2D(L,vec2((b0*N+x)/(N*N),y)).rgb;vec3 q=texture2D(L,vec2((b1*N+x)/(N*N),y)).rgb;'+
+    'gl_FragColor=vec4(mix(p,q,b-b0),1.);}'));
+  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error('shader link');gl.useProgram(p);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const loc=gl.getAttribLocation(p,'a');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+  const tex=(u,unit)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+    gl.uniform1i(gl.getUniformLocation(p,u),unit)};
+  tex('L',1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,L.N*L.N,L.N,0,gl.RGBA,gl.UNSIGNED_BYTE,L.s);
+  tex('I',0);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.viewport(0,0,W,H);
+  let c2=null,x2=null,mode='';
+  return {canvas:c,get mode(){return mode},
+    draw(fr){gl.activeTexture(gl.TEXTURE0);
+      if(mode!=='2d'){try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,fr);mode='gl'}catch(e){mode='2d';lg('grade: VideoFrame→WebGL 불가, 2D 경유 ('+e.name+')')}}
+      if(mode==='2d'){if(!c2){c2=document.createElement('canvas');c2.width=W;c2.height=H;x2=c2.getContext('2d')}x2.drawImage(fr,0,0,W,H);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c2)}
+      gl.drawArrays(gl.TRIANGLE_STRIP,0,4)},
+    free(){try{const x=gl.getExtension('WEBGL_lose_context');if(x)x.loseContext()}catch(e){}}};
+}
+/* own fMP4 reader (Safari MediaRecorder writes several trun runs per traf, interleaving audio/video — mp4box 0.5.2 misreads that) */
+function fmp4Read(ab){
+  const d=new DataView(ab),u8=new Uint8Array(ab),E=ab.byteLength;
+  const typ=o=>String.fromCharCode(u8[o],u8[o+1],u8[o+2],u8[o+3]);
+  const kids=(s,e)=>{const r=[];let o=s;while(o+8<=e){let z=d.getUint32(o),h=8;if(z===1){z=d.getUint32(o+8)*4294967296+d.getUint32(o+12);h=16}else if(z===0)z=e-o;if(z<h||o+z>e)break;r.push({t:typ(o+4),o,s:o+h,e:o+z});o+=z}return r};
+  const one=(b,t)=>kids(b.s,b.e).find(x=>x.t===t);
+  const path=(b,...ts)=>{for(const t of ts){if(!b)return null;b=one(b,t)}return b};
+  const top=kids(0,E),moov=top.find(x=>x.t==='moov');if(!moov)throw new Error('moov 없음');
+  const T={};
+  for(const tk of kids(moov.s,moov.e).filter(x=>x.t==='trak')){
+    const tkhd=one(tk,'tkhd'),v1=u8[tkhd.s]===1,id=d.getUint32(tkhd.s+(v1?20:12));
+    const mo=tkhd.s+(v1?52:40),matrix=[];for(let i=0;i<9;i++)matrix.push(d.getInt32(mo+i*4));
+    const mdhd=path(tk,'mdia','mdhd'),ts=d.getUint32(mdhd.s+(u8[mdhd.s]===1?20:12));
+    const kind=typ(path(tk,'mdia','hdlr').s+8);
+    const stsd=path(tk,'mdia','minf','stbl','stsd');if(!stsd)continue;
+    const en=kids(stsd.s+8,stsd.e)[0];if(!en)continue;
+    const t={id,ts,kind,matrix,fmt:en.t,samples:[],dd:0,ds:0,df:0};
+    if(kind==='vide'){t.W=d.getUint16(en.s+24);t.H=d.getUint16(en.s+26);
+      const c=kids(en.s+78,en.e).find(x=>x.t==='avcC'||x.t==='hvcC');if(!c)throw new Error('지원하지 않는 영상 코덱('+en.t+')');
+      t.desc=u8.slice(c.s,c.e);t.codec=c.t==='avcC'?'avc1.'+[1,2,3].map(i=>u8[c.s+i].toString(16).padStart(2,'0')).join(''):null;
+      if(!t.codec)throw new Error('지원하지 않는 영상 코덱(HEVC)')}
+    else if(kind==='soun'){t.ch=d.getUint16(en.s+16);t.sr=d.getUint32(en.s+24)>>>16;
+      const es=kids(en.s+28,en.e).find(x=>x.t==='esds');t.codec='mp4a.40.2';
+      if(es){let p=es.s+4;const rd=()=>{let n=0,b;do{b=u8[p++];n=(n<<7)|(b&127)}while(b&128&&p<es.e);return n};
+        while(p<es.e){const tag=u8[p++],len=rd();
+          if(tag===3){p+=2;const f=u8[p++];if(f&128)p+=2;if(f&64)p+=1+u8[p];if(f&32)p+=2;continue}
+          if(tag===4){if(u8[p]!==0x40)break;p+=13;continue}
+          if(tag===5){t.desc=u8.slice(p,p+len);t.codec='mp4a.40.'+(u8[p]>>3);break}
+          p+=len}}}
+    else continue;
+    T[id]=t;
+  }
+  const mvex=one(moov,'mvex');
+  if(mvex)for(const x of kids(mvex.s,mvex.e).filter(x=>x.t==='trex')){const t=T[d.getUint32(x.s+4)];if(t){t.dd=d.getUint32(x.s+12);t.ds=d.getUint32(x.s+16);t.df=d.getUint32(x.s+20)}}
+  let frag=false;
+  for(const mf of top.filter(x=>x.t==='moof')){frag=true;
+    for(const tf of kids(mf.s,mf.e).filter(x=>x.t==='traf')){
+      const th=one(tf,'tfhd'),fl=d.getUint32(th.s)&0xffffff,t=T[d.getUint32(th.s+4)];if(!t)continue;
+      let p=th.s+8,base=mf.o;if(fl&1){base=d.getUint32(p)*4294967296+d.getUint32(p+4);p+=8}if(fl&2)p+=4;
+      let dd=t.dd,ds=t.ds,df=t.df;if(fl&8){dd=d.getUint32(p);p+=4}if(fl&16){ds=d.getUint32(p);p+=4}if(fl&32){df=d.getUint32(p);p+=4}
+      const tfdt=one(tf,'tfdt');let time=tfdt?(u8[tfdt.s]===1?d.getUint32(tfdt.s+4)*4294967296+d.getUint32(tfdt.s+8):d.getUint32(tfdt.s+4)):(t.next||0);
+      let pos=base;
+      for(const tr of kids(tf.s,tf.e).filter(x=>x.t==='trun')){
+        const f=d.getUint32(tr.s)&0xffffff,cnt=d.getUint32(tr.s+4);let q=tr.s+8;
+        if(f&1){pos=base+d.getInt32(q);q+=4}let ff=null;if(f&4){ff=d.getUint32(q);q+=4}
+        for(let i=0;i<cnt;i++){
+          let du=dd,sz=ds,sf=(i===0&&ff!==null)?ff:df,co=0;
+          if(f&0x100){du=d.getUint32(q);q+=4}if(f&0x200){sz=d.getUint32(q);q+=4}if(f&0x400){sf=d.getUint32(q);q+=4}if(f&0x800){co=d.getInt32(q);q+=4}
+          if(pos+sz>E)break;
+          t.samples.push({off:pos,size:sz,dts:time,cts:time+co,dur:du,sync:!((sf>>>16)&1)});
+          pos+=sz;time+=(du>=0x7fffffff?0:du);
+        }
+      }
+      t.next=time;
+    }
+  }
+  if(!frag)throw new Error('이 형식(조각 없는 mp4)은 아직 보정할 수 없어요');
+  let V=null,A=null;for(const k in T){if(T[k].kind==='vide'&&!V)V=T[k];if(T[k].kind==='soun'&&!A)A=T[k]}
+  return {V,A,u8};
+}
+async function makeGraded(blob,onP,job){
+  if(!window.VideoEncoder||!window.VideoDecoder||!window.VideoFrame)throw new Error('이 iPhone/브라우저는 보정 기능을 지원하지 않아요(iOS 업데이트 필요)');
+  await lib(LIB.mux);const L=await lutData();
+  const {V:vt,A:ta,u8}=fmp4Read(await blob.arrayBuffer());
+  if(!vt||!vt.samples.length)throw new Error('영상 프레임이 없어요');
+  const total=vt.samples.length,W=vt.W,H=vt.H;
+  const dcfg={codec:vt.codec,codedWidth:W,codedHeight:H,description:vt.desc};
+  if(!(await VideoDecoder.isConfigSupported(dcfg)).supported)throw new Error('이 영상 형식('+vt.codec+')을 열 수 없어요');
+  const last=vt.samples[total-1],secs=(last.cts-vt.samples[0].cts)/vt.ts,fps=Math.min(60,Math.max(15,Math.round((total-1)/Math.max(secs,.1))));
+  let ecfg=null;
+  for(const codec of ['avc1.640028','avc1.4d0028','avc1.42e028']){const c={codec,width:W,height:H,bitrate:10e6,framerate:fps,avc:{format:'avc'}};
+    try{if((await VideoEncoder.isConfigSupported(c)).supported){ecfg=c;break}}catch(e){}}
+  if(!ecfg)throw new Error('이 기기에서 H.264로 저장할 수 없어요');
+  const rot=vt.matrix.map((x,i)=>i%3===2?x/1073741824:x/65536);
+  let acfg=null;
+  if(ta&&ta.samples.length){acfg={codec:ta.codec,numberOfChannels:ta.ch||1,sampleRate:ta.sr||44100};if(ta.desc)acfg.description=ta.desc}
+  const mux=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),fastStart:'in-memory',firstTimestampBehavior:'offset',
+    video:{codec:'avc',width:W,height:H,rotation:rot},audio:acfg?{codec:'aac',numberOfChannels:acfg.numberOfChannels,sampleRate:acfg.sampleRate}:undefined});
+  /* audio copied untouched. A plain mp4 starts every track at 0, so drop the few audio frames recorded before the first
+     video frame (~40ms) — then both tracks start together and lip-sync stays as recorded (error < half an AAC frame) */
+    if(acfg){const fr=Math.round(1024*ta.ts/acfg.sampleRate),vStart=Math.min(...vt.samples.slice(0,8).map(x=>x.cts))/vt.ts;let first=true;
+      for(let i=0;i<ta.samples.length;i++){const s=ta.samples[i];let du=s.dur;if(!(du>0&&du<ta.ts))du=fr;
+        if((s.cts+du/2)/ta.ts<vStart)continue;
+        mux.addAudioChunkRaw(u8.slice(s.off,s.off+s.size),'key',Math.round(s.cts*1e6/ta.ts),Math.round(du*1e6/ta.ts),first?{decoderConfig:acfg}:undefined);first=false}}
+  const G=makeGL(W,H,L);let err=null,outN=0,dec=null,enc=null;
+  try{
+    enc=new VideoEncoder({output:(ch,meta)=>{try{mux.addVideoChunk(ch,meta)}catch(e){err=err||e}},error:e=>err=err||e});
+    enc.configure(ecfg);
+    dec=new VideoDecoder({error:e=>err=err||e,output:fr=>{
+      try{if(job.cancel||err){fr.close();return}
+        G.draw(fr);const init={timestamp:fr.timestamp};if(fr.duration)init.duration=fr.duration;
+        const nf=new VideoFrame(G.canvas,init);fr.close();enc.encode(nf,{keyFrame:outN%(fps*2)===0});nf.close();outN++;onP(outN/total)}
+      catch(e){try{fr.close()}catch(x){}err=err||e}}});
+    dec.configure(dcfg);
+    for(let i=0;i<total;i++){
+      if(job.cancel)throw new Error('취소됨');if(err)throw err;
+      const s=vt.samples[i];let du=s.dur;if(!(du>0&&du<vt.ts*5))du=Math.round(vt.ts/fps);
+      dec.decode(new EncodedVideoChunk({type:(i===0||s.sync)?'key':'delta',timestamp:Math.round(s.cts*1e6/vt.ts),duration:Math.round(du*1e6/vt.ts),data:u8.subarray(s.off,s.off+s.size)}));
+      while(dec.decodeQueueSize>3||enc.encodeQueueSize>3){await sleep(4);if(err)throw err;if(job.cancel)throw new Error('취소됨')}
+    }
+    await dec.flush();await enc.flush();if(err)throw err;if(job.cancel)throw new Error('취소됨');
+    if(outN<total*0.98)throw new Error('프레임이 빠졌어요 ('+outN+'/'+total+')');
+    mux.finalize();
+    lg('grade ok frames:'+outN+'/'+total+' '+W+'x'+H+' '+ecfg.codec+' path:'+G.mode);
+    return new Blob([mux.target.buffer],{type:'video/mp4'});
+  }finally{for(const c of [dec,enc])try{if(c&&c.state!=='closed')c.close()}catch(e){}G.free()}
+}
+let gradeJob=null,origBlob=null,origName='',graded=false,chkP=null;
+function setOut(blob,name){outBlob=blob;outName=name;if(outUrl)URL.revokeObjectURL(outUrl);outUrl=URL.createObjectURL(blob);const v=$('outVid');v.src=outUrl;$('bDl').href=outUrl;$('bDl').download=name}
+function gradeReset(){if(gradeJob)gradeJob.cancel=true;gradeJob=null;origBlob=null;graded=false;const b=$('bGrade');b.disabled=false;b.textContent='✨ 색감 보정본 만들기'}
+$('bGrade').addEventListener('click',async()=>{
+  if(gradeJob||!outBlob)return;
+  const bt=$('bGrade'),st=$('ostat'),pg=$('prog'),bar=pg.firstElementChild;
+  if(graded){setOut(origBlob,origName);origBlob=null;graded=false;saved=false;resetConfirm();bt.textContent='✨ 색감 보정본 만들기';st.textContent='원본으로 돌아왔어요.';return}
+  const job={cancel:false};gradeJob=job;bt.disabled=true;bt.textContent='보정 중…';pg.classList.add('on');bar.style.width='0';
+  st.textContent='보정본 만드는 중… 화면을 켜 둔 채 기다려 주세요';awake(true);
+  const t0=performance.now();
+  try{
+    if(chkP)await chkP.catch(()=>{});
+    const src=outBlob,name=outName;
+    const g=await makeGraded(src,p=>{if(gradeJob!==job)return;const k=Math.round(p*100);bar.style.width=k+'%';st.textContent='보정본 만드는 중… '+k+'% · 화면을 켜 둔 채 기다려 주세요'},job);
+    if(job.cancel||gradeJob!==job)return;
+    origBlob=src;origName=name;setOut(g,name.replace(/(\.\w+)$/,'_보정$1'));graded=true;saved=false;resetConfirm();
+    bt.textContent='원본으로 되돌리기';st.textContent='✓ 보정본 완성 ('+Math.round((performance.now()-t0)/1000)+'초) — 재생해 보고 ‘저장 / 공유’ 하세요';
+    mp4Check(g).then(r=>lg('grade check '+(r.known?'v:'+r.vEnd.toFixed(1)+' a:'+r.aEnd.toFixed(1)+' frames:'+r.vFrames+(r.frozen?' FROZEN':''):'unknown'))).catch(()=>{});
+  }catch(e){
+    if(!job.cancel){lg('grade fail: '+(e&&e.message||e));st.textContent='보정본을 만들지 못했어요 ('+(e&&e.message||e)+'). 원본은 그대로 있어요.';bt.textContent='✨ 다시 시도'}
+  }finally{if(gradeJob===job){gradeJob=null;bt.disabled=false;pg.classList.remove('on')}}
+});
 
 /* ---------- save / share / upload ---------- */
 $('bShare').addEventListener('click',async()=>{
@@ -677,9 +858,9 @@ document.addEventListener('visibilitychange',()=>{
   }
 });
 const ro=new ResizeObserver(()=>apply());ro.observe(stage);
-lg(VER+' loaded');
+lg(VER+' loaded');$('verS').textContent=VER;
 render();startCam();
-window.__pcam={get rec(){return rec},get outBlob(){return outBlob},get stream(){return stream},get stats(){return stats},log:()=>LOG.slice(),cur:()=>cur,diag:()=>diagReport,camOK};
+window.__pcam={get rec(){return rec},get outBlob(){return outBlob},get stream(){return stream},get stats(){return stats},log:()=>LOG.slice(),cur:()=>cur,diag:()=>diagReport,camOK,grade:(b,cb)=>makeGraded(b||outBlob,cb||(()=>{}),{cancel:false}),show:b=>{chunks=[b];outType=b.type||'video/mp4';finished=false;finish()}};
 }
 </script>
 </body>
